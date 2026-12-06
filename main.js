@@ -6,6 +6,7 @@ const { migrateLibrary, emptyLibrary } = require('./lib/items');
 const libmod = require('./lib/library');
 const importer = require('./lib/jar/importer');
 const { findInstalledJars } = require('./lib/jar/detect');
+const musicmod = require('./lib/jar/music');
 const { Worker } = require('worker_threads');
 const uimod = require('./lib/jar/ui');
 
@@ -155,6 +156,19 @@ ipcMain.handle('jar-commit', (e, opts) => {
 });
 
 // Game look only (font + tab sprites), for libraries imported before this existed.
+// Music discs: resolve the disc's audio file; it is then fetched through app://local/music/<token>.
+const discFiles = new Map();
+ipcMain.handle('disc-info', (e, itemId) => {
+  try {
+    const jars = findInstalledJars(), cur = readLibrary().version;
+    const j = jars.find((x) => x.version === cur) || jars[0];
+    if (!j) return { error: 'No installed Minecraft jar was found, so the disc audio can\u2019t be located.' };
+    const r = musicmod.discInfo(j.path, itemId);
+    if (!r.ok) return r;
+    discFiles.set(String(itemId), r.file);
+    return { ok: true, url: 'app://local/music/' + encodeURIComponent(String(itemId)) + '.ogg', title: r.title, seconds: r.seconds };
+  } catch (err) { return failMsg(err); }
+});
 ipcMain.handle('ui-build', (e, file) => { try { return uimod.build(String(file), UI_DIR); } catch (err) { return failMsg(err); } });
 ipcMain.handle('ui-status', () => { try { return uimod.status(UI_DIR); } catch (err) { return { ok: false, complete: false, missing: [], border: 3 }; } });
 
@@ -271,6 +285,8 @@ app.whenReady().then(() => {
     let file = null;
     if (p.startsWith('/items/')) {
       file = path.join(ITEMS_DIR, path.basename(p));
+    } else if (p.startsWith('/music/')) {
+      file = discFiles.get(path.basename(p, '.ogg')) || null;
     } else if (p.startsWith('/ui/')) {
       file = path.join(UI_DIR, path.basename(p));
     } else {

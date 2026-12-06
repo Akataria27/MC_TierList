@@ -213,3 +213,54 @@ NEW IN 0.4.1
 0.4.10
 - Full screen is now its own page: the main screen is hidden completely while it is open (before, it could show through
   behind the full-screen view on some PCs). Closing it brings the main screen back exactly where you left it.
+
+0.4.11
+- Armor trim preview. Right-click any armor trim smithing template > "Preview this armor trim...". A window shows a full suit of
+  armor (helmet, chestplate, leggings, boots) in 3D. Drag it to turn it, scroll to zoom, double-click to reset, or use the
+  Front / Right / Back / Left buttons. You can change the armor type (leather to netherite), the trim pattern (or no trim),
+  the trim colour, and switch individual pieces on or off.
+- Trim colour from an item: right-click a trim material (iron ingot, copper ingot, gold ingot, diamond, emerald, lapis lazuli,
+  netherite ingot, quartz, redstone, amethyst shard, resin brick) > "Preview armor trimmed in ..." opens the same window with that colour.
+  Right-click the netherite upgrade template to preview plain netherite armor. Like the game, armor made of the same material
+  as its trim uses the darker shade of that colour.
+- Music discs. Right-click any music disc > "Listen to this disc...". A small player plays the whole track (Play/Pause, a seek
+  bar, volume). The audio is read from your Minecraft install (the launcher's assets folder, same as the button click sound),
+  so the disc needs to have been downloaded by running that game version once. Nothing is copied into this app's folder.
+- The armor pictures are taken from your jar when you import or install the game look; existing installs rebuild the look
+  by themselves on the next start (it needs your Minecraft jar to be in the launcher's versions folder).
+- Version numbers: a new feature adds one to the last number (0.4.10 -> 0.4.11); a fix to a version adds a dot (0.4.11.1).
+  The first two numbers (0.4) stay until the team decides to move on.
+
+0.4.11.1
+- Fixed flickering/speckled colours on the armor preview. Armor pieces that touch (arms against the chestplate, one leg or boot
+  against the other) had surfaces at exactly the same depth, so the graphics card kept swapping which one it drew. They now sit a
+  hair apart. The preview uses the regular (4-pixel-arm) character shape, not the slim one.
+
+0.4.12
+- Decorated pot preview. Right-click any pottery sherd > "Preview a pot with this sherd...". A 3D pot shows that sherd on all four
+  sides. Drag to turn it, scroll to zoom, double-click to reset. Pick a different sherd from the list, or tick "A different sherd on
+  each side" to choose the front, right, back and left separately.
+- Banner preview. Right-click a banner pattern item (creeper, flower, globe, mojang, piglin, skull, flow, guster, field masoned,
+  bordure indented) or any coloured banner. A standing banner shows. Choose the banner colour, then add up to 6 patterns, each with
+  its own pattern and colour (for example a cyan banner with a black creeper charge). Patterns that have no item in the game
+  (stripes, borders, gradients and so on) are in the pattern list too.
+- The pot and banner pictures come from your jar with the rest of the game look; existing installs rebuild it on the next start.
+
+0.4.12.1
+- Pottery sherds: right-click > "Preview this sherd..." now opens a simple quick look: just the pot with that sherd on all four sides,
+  with no dropdowns or buttons. (The armor trim and banner previews stay fully interactive.)
+
+0.4.12.2
+- The Front / Right / Back / Left "View" buttons are gone from every preview. Armor trims and banners still turn when you drag
+  them (scroll zooms, double-click resets); everything opens in the angled view.
+- Banner preview is now three choices only: banner colour, banner pattern (starts on the pattern of the item you right-clicked) and
+  pattern colour. The "add a pattern" option and the extra layers are removed.
+- Pottery sherd preview has one dropdown again: pick the sherd shown on all four sides. (No separate side-by-side choices.)
+
+0.4.13
+- Small previews in the Random item card. When the item is an armor trim template (or a trim material such as an iron ingot, or the
+  netherite upgrade template), a pottery sherd, a banner or banner pattern, a small picture appears in the empty space under the item.
+  Click anywhere on it to open the same full window you get from right-click, with the pattern, armor, colour and sherd choices.
+  Music discs show a "Click to listen" box that opens the player.
+- While a preview window is open on top of the Random item card, the card's keys (tier letters, numbers, Space) are ignored, so you
+  can't rank an item by accident; Esc closes only the preview.

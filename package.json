@@ -1,6 +1,6 @@
 {
   "name": "mc-tierlist",
-  "version": "0.4.10",
+  "version": "0.4.13",
   "description": "Offline Minecraft item tier list with nested categories",
   "main": "main.js",
   "private": true,
@@ -9,5 +9,8 @@
   },
   "devDependencies": {
     "electron": "^37.0.0"
+  },
+  "allowScripts": {
+    "electron@37.10.3": true
   }
 }

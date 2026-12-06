@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('api', {
   jarCommit: (opts) => ipcRenderer.invoke('jar-commit', opts),
   jarUndoInfo: () => ipcRenderer.invoke('jar-undo-info'),
   jarUndo: () => ipcRenderer.invoke('jar-undo'),
+  discInfo: (id) => ipcRenderer.invoke('disc-info', id),
   uiBuild: (file) => ipcRenderer.invoke('ui-build', file),
   uiStatus: () => ipcRenderer.invoke('ui-status'),
   clearNewFlags: () => ipcRenderer.invoke('clear-new-flags'),

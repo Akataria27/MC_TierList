@@ -543,3 +543,42 @@ body.fv-open { background: #000 !important; overflow: hidden; }
 body.fv-open::before { display: none !important; }
 body.fv-open > :not(.fullview):not(#toast-root):not(.mc-tip) { display: none !important; }
 body.fv-open .fullview { position: fixed; inset: 0; z-index: 2147483000; background: #000; }
+
+/* v0.4.11: armor trim preview and music disc player */
+.ap-modal { width: min(820px, 100%); }
+.ap-wrap { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.ap-canvas { width: 380px; height: 500px; max-width: 100%; background: rgba(0, 0, 0, 0.45); border: 2px solid #000; cursor: grab; touch-action: none; image-rendering: pixelated; }
+.ap-canvas:active { cursor: grabbing; }
+.ap-side { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 8px; }
+.ap-row { display: flex; flex-direction: column; gap: 4px; }
+.ap-matrow { display: flex; align-items: center; gap: 8px; }
+.ap-swatch { width: 20px; height: 20px; border: 2px solid #000; flex: none; }
+.ap-sub { margin-top: 6px; }
+.ap-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+.ap-check { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.ap-views { display: flex; gap: 6px; flex-wrap: wrap; }
+.ap-note { margin-top: 8px; }
+.disc-modal { width: min(520px, 100%); }
+.disc-name { font-size: 18px; margin-bottom: 4px; }
+.disc-title { margin-bottom: 10px; }
+.disc-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.disc-seek { flex: 1; }
+.disc-vol { width: 160px; }
+
+/* v0.4.12: pot and banner previews */
+.ap-sides { display: flex; flex-direction: column; gap: 6px; }
+.ap-layers { display: flex; flex-direction: column; gap: 10px; }
+.ap-layer { display: flex; flex-direction: column; gap: 4px; padding: 8px; background: rgba(0, 0, 0, 0.25); border: 2px solid #000; }
+.ap-locked { padding: 4px 8px; background: rgba(0, 0, 0, 0.3); border: 2px solid #000; }
+.ap-simple { width: min(460px, 100%); }
+.ap-simple .ap-wrap { justify-content: center; }
+.pot-modal { width: min(400px, 100%); }
+.pot-quick { width: 340px; height: 340px; cursor: default; margin: 0 auto; display: block; }
+.pot-pick { display: flex; align-items: center; gap: 10px; justify-content: center; margin-top: 12px; }
+
+/* v0.4.13: small previews in the Random item card */
+.mini-prev { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 12px; padding: 6px; width: 100%; background: rgba(0, 0, 0, 0.3); border: 2px solid #000; cursor: pointer; color: inherit; font: inherit; }
+.mini-prev:hover { border-color: #fff; }
+.mini-canvas { width: 200px; height: 200px; max-width: 100%; display: block; image-rendering: pixelated; }
+.mini-hint { font-size: 12px; }
+.mini-disc { padding: 14px 6px; }

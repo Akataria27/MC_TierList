@@ -69,7 +69,8 @@
         h('h3', null, cur.name),
         A.flagText(cur) ? h('div', { class: 'muted flag-line' }, A.flagText(cur)) : null,
         h('div', { class: 'taglist sc-tags' }, ...(cur.tags || []).filter((t) => !Store.noisyTag(t, store.tagCounts().get(t) || 0)).slice(0, 10).map((t) => h('span', { class: 'tagchip' }, t))),
-        h('div', { class: 'muted pool-note' }, store.unratedItems().length.toLocaleString() + ' left'));
+        h('div', { class: 'muted pool-note' }, store.unratedItems().length.toLocaleString() + ' left'),
+        A.miniPreview ? A.miniPreview(cur) : null);
       const mark = (n) => (suggested === n.id ? h('em', null, ' ★') : null);
       const tabs = h('div', { class: 'sc-cats' }, ...sl.map((n, i) => n
         ? h('div', { class: 'sc-slot' }, h('button', { class: 'sc-cat' + (cat === n.id ? ' active' : '') + (suggested === n.id && cat !== n.id ? ' suggested' : ''), style: { '--c': n.color }, onclick: () => { cat = n.id; paint(); } }, h('kbd', null, String(i + 1)), h('span', null, n.title), mark(n)),
@@ -99,6 +100,7 @@
     }
 
     const onKey = (e) => {
+      if (document.getElementById('modal-root').lastElementChild !== back) return; // a preview window is open on top
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
       const k = e.key, mod = e.metaKey || e.ctrlKey;
       if (k === 'Escape') { e.preventDefault(); close(); return; }

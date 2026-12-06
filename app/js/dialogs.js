@@ -179,7 +179,9 @@
     ordered.slice(0, 8).forEach((id) => items.push({ label: (sug.includes(id) ? '★ ' : '') + 'Move to ' + store.node(id).title, onClick: () => { store.placeItems(id, ids); App.sel.clear(); } }));
     items.push({ label: 'New category from selection…', onClick: () => A.newCategory(ids) });
     if (home) items.push('-', { label: locked ? 'Remove (category is done)' : 'Remove (back to unrated)', danger: true, disabled: locked, onClick: () => { store.removeItems(ids); App.sel.clear(); } });
-    popMenu(e.clientX, e.clientY, items);
+    const x = e.clientX, y = e.clientY;
+    const open = (extra) => { if (extra && extra.length) items.splice(2, 0, ...extra, '-'); popMenu(x, y, items); };
+    if (A.previewEntries) A.previewEntries(it).then(open, () => open(null)); else open(null);
   };
 
   // ---- share / load code ------------------------------------------------
