@@ -31,8 +31,15 @@ jobs:
         if: ${{ startsWith(github.ref, 'refs/tags/') }}
         shell: bash
         run: |
+          # Each computer only makes its own kind of installer, so collect whichever of these exist
+          # (without nullglob an unmatched pattern is passed along as plain text and the upload fails).
+          shopt -s nullglob
+          files=(dist/*.dmg dist/*.exe dist/*.AppImage)
+          if [ ${#files[@]} -eq 0 ]; then echo "No installers were built"; ls -la dist; exit 1; fi
           gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes || true
-          gh release upload "$GITHUB_REF_NAME" dist/*.dmg dist/*.exe dist/*.AppImage --clobber
+          # the three computers all try to create the release at once; wait until it exists
+          for i in 1 2 3 4 5 6; do gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 && break; sleep 5; done
+          gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Keep the files from manual runs
