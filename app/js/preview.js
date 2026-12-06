@@ -7,6 +7,9 @@
   const look = () => document.body.dataset.look || '1';
   const url = (f) => 'app://local/ui/' + f + '?v=' + look();
 
+  // Picture of an item for a dropdown row (null when this library has no such item).
+  const itemIcon = (itemId) => { const it = itemId && App.store && App.store.itemMap.get(itemId); return it ? () => Tiers.spriteImg(it) : undefined; };
+
   // ---- data ---------------------------------------------------------------
   let data = null, dataTried = false;
   async function loadData() {
@@ -180,6 +183,12 @@
     addBox(bm, 64, 64, -1, 0, -1, 2, 42, 2, 0, 44, 0, false);    // pole
     return bm;
   }
+  // Little picture of a banner pattern (the flag part of its texture, white on grey), for patterns that have no item of their own.
+  const maskThumb = (im) => {
+    const c = document.createElement('canvas'); c.width = 20; c.height = 40; c.className = 'px';
+    const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#6b6f78'; x.fillRect(0, 0, 20, 40); x.drawImage(im, 1, 1, 20, 40, 0, 0, 20, 40);
+    return c;
+  };
   const copyToCanvas = (im, w, hh) => { const c = document.createElement('canvas'); c.width = w || im.width; c.height = hh || im.height; c.getContext('2d').drawImage(im, 0, 0); return c; };
   const tintMask = (im, rgb, w, hh) => {
     const c = document.createElement('canvas'); c.width = 64; c.height = 64;
@@ -198,7 +207,7 @@
     canvas.addEventListener('wheel', (e) => { e.preventDefault(); view.dist = Math.max(view.home.dist * 0.6, Math.min(view.home.dist * 2.4, view.dist * (e.deltaY > 0 ? 1.08 : 0.92))); view.dirty = true; }, { passive: false });
     canvas.addEventListener('dblclick', () => { Object.assign(view, view.home); view.dirty = true; });
     let alive = true;
-    const origClose = m.close; m.close = () => { alive = false; origClose(); };
+    const origClose = m.close; m.close = () => { alive = false; origClose(); if (A.repaintMini) A.repaintMini(); };
     const loop = () => { if (!alive) return; if (view.dirty) { view.dirty = false; view.draw(); } requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   }
@@ -249,7 +258,7 @@
 
     const pick = (label, ctl) => h('div', { class: 'ap-row' }, h('div', { class: 'muted' }, label), ctl);
     const armorSel = U.select({ value: st.armor, options: d.armors.map((a) => ({ value: a.id, label: a.name })), onChange: (v) => { st.armor = v; refresh(); } });
-    const patOpts = [{ value: '', label: 'No trim' }].concat(d.patterns.map((p) => ({ value: p.id, label: p.name })));
+    const patOpts = [{ value: '', label: 'No trim' }].concat(d.patterns.map((p) => ({ value: p.id, label: p.name, icon: itemIcon(p.item) })));
     const fixed = (text) => h('div', { class: 'ap-locked' }, text);
     const patName = (d.patterns.find((x) => x.id === st.pattern) || {}).name || '';
     const patSel = opts.lockPattern && st.pattern ? fixed(patName) : U.select({ value: opts.noTrim ? '' : st.pattern, options: patOpts, onChange: (v) => { st.pattern = v || null; refresh(); } });
@@ -290,18 +299,17 @@
       const c = document.createElement('canvas'); c.width = 16; c.height = 16; c.getContext('2d').drawImage(sh[sherd], 0, 0);
       view.setParts([[A, baseCv], [B, c]]);
     }
-    const sel = U.select({ value: sherd, options: d.sherds.map((x) => ({ value: x.id, label: x.name })), onChange: (v) => { sherd = v; refresh(); } });
+    const sel = U.select({ value: sherd, options: d.sherds.map((x) => ({ value: x.id, label: x.name, icon: itemIcon(x.item) })), onChange: (v) => { sherd = v; refresh(); } });
     m.body.append(canvas, h('div', { class: 'pot-pick' }, h('span', { class: 'muted' }, 'Pottery sherd'), sel));
     if (!view) { m.body.append(h('div', { class: 'muted' }, 'This computer cannot draw 3D graphics here.')); return; }
     refresh();
-    let alive = true; const origClose = m.close; m.close = () => { alive = false; origClose(); };
+    let alive = true; const origClose = m.close; m.close = () => { alive = false; origClose(); if (A.repaintMini) A.repaintMini(); };
     (function loop() { if (!alive) return; if (view.dirty) { view.dirty = false; view.draw(); } requestAnimationFrame(loop); })();
   }
 
   // ---- banner dialog ---------------------------------------------------------------
   const DYES = [['white', 'White', 'F9FFFE'], ['orange', 'Orange', 'F9801D'], ['magenta', 'Magenta', 'C74EBD'], ['light_blue', 'Light blue', '3AB3DA'], ['yellow', 'Yellow', 'FED83D'], ['lime', 'Lime', '80C71F'], ['pink', 'Pink', 'F38BAA'], ['gray', 'Gray', '474F52'], ['light_gray', 'Light gray', '9D9D97'], ['cyan', 'Cyan', '169C9C'], ['purple', 'Purple', '8932B8'], ['blue', 'Blue', '3C44AA'], ['brown', 'Brown', '835432'], ['green', 'Green', '5E7C16'], ['red', 'Red', 'B02E26'], ['black', 'Black', '1D1D21']];
   const dyeRgb = (id) => { const x = (DYES.find((q) => q[0] === id) || DYES[0])[2]; return [parseInt(x.slice(0, 2), 16), parseInt(x.slice(2, 4), 16), parseInt(x.slice(4, 6), 16)]; };
-  const MATERIAL_IDS = ['amethyst_shard', 'copper_ingot', 'diamond', 'emerald', 'gold_ingot', 'iron_ingot', 'lapis_lazuli', 'netherite_ingot', 'quartz', 'redstone', 'resin_brick'].reduce((o, k) => { o[k] = 1; return o; }, {});
   const lastBan = { color: 'cyan', pattern: 'creeper', pcolor: 'black' };
 
   async function bannerPreview(opts) {
@@ -333,7 +341,7 @@
     sw1.style.background = hexOf(st.color); sw2.style.background = hexOf(st.pcolor);
     const side3 = h('div', { class: 'ap-side' },
       h('div', { class: 'ap-row' }, h('div', { class: 'muted' }, 'Banner colour'), h('div', { class: 'ap-matrow' }, sw1, U.select({ value: st.color, options: dyeOpts, onChange: (v) => { st.color = v; sw1.style.background = hexOf(v); refresh(); } }))),
-      h('div', { class: 'ap-row' }, h('div', { class: 'muted' }, 'Banner pattern'), U.select({ value: st.pattern, options: d.banners.map((x) => ({ value: x.id, label: x.name })), onChange: (v) => { st.pattern = v; refresh(); } })),
+      h('div', { class: 'ap-row' }, h('div', { class: 'muted' }, 'Banner pattern'), U.select({ value: st.pattern, options: d.banners.map((x) => ({ value: x.id, label: x.name, icon: itemIcon(x.item) || (() => maskThumb(pi[x.id])) })), onChange: (v) => { st.pattern = v; refresh(); } })),
       h('div', { class: 'ap-row' }, h('div', { class: 'muted' }, 'Pattern colour'), h('div', { class: 'ap-matrow' }, sw2, U.select({ value: st.pcolor, options: dyeOpts, onChange: (v) => { st.pcolor = v; sw2.style.background = hexOf(v); refresh(); } }))),
       note);
     m.body.append(h('div', { class: 'ap-wrap' }, canvas, side3));
@@ -394,9 +402,9 @@
     if (!v) return false;
     const done = () => { if (my === mc.token) mc.painted = id; return true; };
     if (mc.painted === id) return true;
-    let pat = d.patterns.find((p) => p.item === id), mat = d.materials.find((x) => x.item === id);
-    if (pat || mat || id === 'netherite_upgrade_smithing_template') {
-      const opts = pat ? { pattern: pat.id } : mat ? { material: mat.id } : { armor: 'netherite', noTrim: true };
+    let pat = d.patterns.find((p) => p.item === id);
+    if (pat || id === 'netherite_upgrade_smithing_template') {
+      const opts = pat ? { pattern: pat.id } : { armor: 'netherite', noTrim: true };
       const st = armorState(d, opts);
       Object.assign(v, { cy: 16, dist: 68, yaw: 0.6, pitch: 0.18 });
       const [o, l] = await Promise.all([composeLayer('o', st), composeLayer('l', st)]);
@@ -425,15 +433,24 @@
     }
     return false;
   }
+  // After the full window closes, redraw the small picture with the armor / colour just chosen there.
+  let miniCur = null;
+  A.repaintMini = async () => {
+    if (!miniCur || !miniCur.box.isConnected || !data) return;
+    const mc = miniCanvas(); if (!mc.view) return;
+    mc.painted = null;
+    if (await paintMini(miniCur.it, data).catch(() => false)) mc.view.draw();
+  };
   // Returns an element to put in the card (or null when this item has no preview). Clicking it opens the full window.
   A.miniPreview = (it) => {
     const id = it.id;
-    const kind = /^music_disc_/.test(id) ? 'disc' : (/smithing_template$/.test(id) || /_pottery_sherd$/.test(id) || /_banner(_pattern)?$/.test(id) || Object.keys(MATERIAL_IDS).includes(id)) ? 'model' : null;
+    const kind = /^music_disc_/.test(id) ? 'disc' : (/smithing_template$/.test(id) || /_pottery_sherd$/.test(id) || /_banner(_pattern)?$/.test(id)) ? 'model' : null;
     if (!kind) return null;
     if (kind === 'disc') {
       return h('button', { class: 'mini-prev mini-disc', type: 'button', title: 'Listen to this disc', onclick: () => discPlayer(it) }, h('div', null, 'Click to listen'), h('div', { class: 'muted' }, 'plays the whole track'));
     }
     const box = h('button', { class: 'mini-prev', type: 'button', title: 'Click to open the full preview' });
+    miniCur = { it, box };
     box.append(h('div', { class: 'muted' }, 'Loading preview…'));
     loadData().then(async (d) => {
       if (!d) { box.replaceChildren(h('div', { class: 'muted' }, 'Install the game look to see previews')); return; }
@@ -457,8 +474,6 @@
     if (d) {
       const pat = d.patterns.find((p) => p.item === id);
       if (pat) out.push({ label: 'Preview this armor trim…', onClick: () => armorPreview({ pattern: pat.id }) });
-      const mat = d.materials.find((x) => x.item === id);
-      if (mat) out.push({ label: 'Preview armor trimmed in ' + mat.name + '…', onClick: () => armorPreview({ material: mat.id }) });
       const sh = (d.sherds || []).find((x) => x.item === id);
       if (sh) out.push({ label: 'Preview this sherd\u2026', onClick: () => potPreview({ sherd: sh.id }) });
       const bp = (d.banners || []).find((x) => x.item === id);

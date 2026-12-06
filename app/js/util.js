@@ -80,10 +80,10 @@ window.App = window.App || { store: null, actions: {} };
       else if (it.el) m.append(it.el);
       else {
         m.append(h('button', {
-          class: 'menu-item' + (it.danger ? ' danger' : ''),
+          class: 'menu-item' + (it.danger ? ' danger' : '') + (it.icon ? ' has-icon' : ''),
           disabled: !!it.disabled,
           onclick: () => { closeMenu(); if (it.onClick) it.onClick(); },
-        }, it.label));
+        }, it.icon ? h('span', { class: 'menu-ico' }, it.icon()) : null, it.icon ? h('span', null, it.label) : it.label));
       }
     }
     document.body.append(m);
@@ -172,11 +172,14 @@ window.App = window.App || { store: null, actions: {} };
     let cur = value;
     const label = () => { const o = options.find((x) => x.value === cur) || options[0]; return o ? o.label : ''; };
     const b = h('button', { class: 'sel select-btn ' + (className || ''), type: 'button', title: title || '' });
-    const paint = () => { b.textContent = label() + '  \u25be'; };
+    const paint = () => {
+      const o = options.find((x) => x.value === cur) || options[0];
+      b.replaceChildren(...(o && o.icon ? [h('span', { class: 'menu-ico' }, o.icon())] : []), label() + '  \u25be');
+    };
     paint();
     b.addEventListener('click', () => {
       const r = b.getBoundingClientRect();
-      popMenu(r.left, r.bottom + 2, options.map((o) => ({ label: (o.value === cur ? '\u2713 ' : '') + o.label, onClick: () => { cur = o.value; paint(); if (onChange) onChange(o.value); } })));
+      popMenu(r.left, r.bottom + 2, options.map((o) => ({ icon: o.icon, label: (o.value === cur ? '\u2713 ' : '') + o.label, onClick: () => { cur = o.value; paint(); if (onChange) onChange(o.value); } })));
     });
     return b;
   }

@@ -1,16 +1,76 @@
 {
   "name": "mc-tierlist",
-  "version": "0.4.13",
+  "version": "1.0.0",
   "description": "Offline Minecraft item tier list with nested categories",
   "main": "main.js",
   "private": true,
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "dist": "electron-builder"
   },
   "devDependencies": {
-    "electron": "^37.0.0"
+    "electron": "^37.0.0",
+    "electron-builder": "^26.0.0"
   },
   "allowScripts": {
     "electron@37.10.3": true
+  },
+  "productName": "MC Tier List",
+  "author": "MC Tier List team",
+  "license": "UNLICENSED",
+  "repository": "https://github.com/Akataria27/MC_TierList",
+  "build": {
+    "appId": "com.mctierlist.app",
+    "productName": "MC Tier List",
+    "asar": false,
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*",
+      "lib/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "artifactName": "MC-Tier-List-${version}-${os}-${arch}.${ext}",
+    "mac": {
+      "category": "public.app-category.games",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ]
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "linux": {
+      "category": "Game",
+      "target": [
+        "AppImage"
+      ]
+    }
   }
 }

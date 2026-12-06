@@ -582,3 +582,9 @@ body.fv-open .fullview { position: fixed; inset: 0; z-index: 2147483000; backgro
 .mini-canvas { width: 200px; height: 200px; max-width: 100%; display: block; image-rendering: pixelated; }
 .mini-hint { font-size: 12px; }
 .mini-disc { padding: 14px 6px; }
+.menu-item.has-icon, .select-btn { display: flex; align-items: center; gap: 8px; }
+.menu-ico { width: 28px; height: 28px; flex: none; display: flex; align-items: center; justify-content: center; }
+.menu-ico img, .menu-ico canvas { max-width: 28px; max-height: 28px; width: auto; height: auto; image-rendering: pixelated; }
+.menu-ico canvas { width: 14px; height: 28px; }
+/* 1.0: the big item picture sits centred above its name (it is display:block, so text-align did not centre it) */
+.sc-left > .px, .sc-left > .missing { margin-left: auto; margin-right: auto; }

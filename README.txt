@@ -264,3 +264,34 @@ NEW IN 0.4.1
   Music discs show a "Click to listen" box that opens the player.
 - While a preview window is open on top of the Random item card, the card's keys (tier letters, numbers, Space) are ignored, so you
   can't rank an item by accident; Esc closes only the preview.
+
+0.4.14  - Icons in dropdowns + small preview follows your choices
+  - Armor trim, pottery sherd and banner pattern dropdowns now show the item's icon next to every name
+    (banner patterns with no item, like Border or Stripes, show a small picture of the pattern).
+  - The small preview in the Random item card now keeps the armor type and trim colour you picked
+    in the full window when you close it.
+
+0.4.14.1 - Fix: removed the accidental armor preview for trim materials
+  - Trim materials (Redstone, Gold Ingot, Lapis, etc.) no longer show a preview in the Random item card
+    or a "Preview armor trimmed in..." right-click entry. Previews remain for smithing templates, sherds, banners and discs.
+
+1.0.0   - First real release: installable app for Mac, Windows and Linux
+  - Fix: the big item picture in the Random item card is now centred above its name.
+  - The app can now be packaged as a normal installer (electron-builder). Nothing from Minecraft is bundled;
+    each person's own Minecraft jar is still read when they use the app.
+  - A packaged app keeps its progress, backups and extracted game files in the per-user app folder:
+      Mac:     ~/Library/Application Support/MC Tier List/data
+      Windows: %APPDATA%\MC Tier List\data
+      Linux:   ~/.config/MC Tier List/data
+    (Running from the repo with "npm start" / the start scripts still uses the "data" folder inside the repo.)
+  - To move existing progress into the installed app: copy the contents of the repo's "data" folder into the folder above
+    (menu "..." > "Open data folder" in the installed app shows where it is), then relaunch.
+  - Making a release (done on GitHub, builds all three systems automatically):
+      git tag v1.0.0
+      git push origin v1.0.0
+    Then open the repo's Releases page: the .dmg (Mac, arm64 = Apple Silicon, x64 = Intel), the .exe installer / portable .exe
+    (Windows) and the .AppImage (Linux) will be attached after a few minutes.
+  - The installers are not code-signed, so: Mac - right-click the app > Open the first time (or run
+    xattr -cr "/Applications/MC Tier List.app"); Windows - SmartScreen "More info" > "Run anyway";
+    Linux - chmod +x the .AppImage.
+  - After pulling this version run "npm install" once (new build tool).

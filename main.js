@@ -11,7 +11,7 @@ const { Worker } = require('worker_threads');
 const uimod = require('./lib/jar/ui');
 
 const APP_DIR = path.join(__dirname, 'app');
-const DATA_DIR = process.env.MCTIER_DATA || path.join(__dirname, 'data');
+const DATA_DIR = process.env.MCTIER_DATA || (app.isPackaged ? path.join(app.getPath('userData'), 'data') : path.join(__dirname, 'data'));
 const ITEMS_DIR = path.join(DATA_DIR, 'items');
 const BACKUP_DIR = path.join(DATA_DIR, 'backups');
 const UI_DIR = path.join(DATA_DIR, 'ui');
