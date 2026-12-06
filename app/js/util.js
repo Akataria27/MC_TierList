@@ -227,6 +227,8 @@ window.App = window.App || { store: null, actions: {} };
     const on = !!(st && st.bg);
     if (on) document.documentElement.style.setProperty('--dirt', uiUrl('bg.png', t));
     document.body.classList.toggle('mc-bg', on);
+    // The world background (world.js) replaces the tiled dirt when the look has the block textures.
+    if (window.World) { if (on && st.world) window.World.start(t); else window.World.stop(); }
     return on;
   }
   function loadUiButtons(st, t) {
@@ -242,7 +244,7 @@ window.App = window.App || { store: null, actions: {} };
 
   // Button click sound (the game's own, copied from the player's install). Decoded once, played through Web Audio.
   let actx = null, clickBuf = null;
-  const soundPref = { get on() { try { return localStorage.getItem('mctl.sound') !== '0'; } catch (e) { return true; } }, set on(v) { try { localStorage.setItem('mctl.sound', v ? '1' : '0'); } catch (e) { /* ignore */ } } };
+  const soundPref = { on: true }; // the button click sound is always on (no setting)
   async function loadClick(st) {
     clickBuf = null;
     if (!st || !st.sound) return false;

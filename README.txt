@@ -295,3 +295,47 @@ NEW IN 0.4.1
     xattr -cr "/Applications/MC Tier List.app"); Windows - SmartScreen "More info" > "Run anyway";
     Linux - chmod +x the .AppImage.
   - After pulling this version run "npm install" once (new build tool).
+
+1.0.0.1 - Releases now list only the installers (workflow-only fix; app files still say 1.0.0 because the installer builder needs three-part versions)
+  - The release workflow no longer uploads the .blockmap and latest*.yml helper files (they are only used by auto-update,
+    which this app does not have).
+
+1.0.1   - Share picture, menu clean-up, click sound always on
+  - Share: new "Save whole list as image (PNG)..." button. It saves one picture of every category that has ranked
+    items, exactly as your list is right now (categories side by side, up to three columns).
+  - Menu: removed "Install game look from Minecraft" (the look still installs itself when you import a jar),
+    removed "Save first shown category as image" (a single category can still be saved from its own right-click menu),
+    and removed the button click sound switch - the click sound is now always on when the game's sound is available.
+  - Menu: "Share or load a code..." is now "Share or load progress...".
+
+1.0.2   - Nicer saved pictures
+  - Saved images (whole list and single category) now match the app: the game's dirt background, item frames behind every item,
+    the game font with its drop shadow, tier labels with raised edges, and an item count on each category title.
+    Without the game look installed they fall back to a clean dark style.
+
+1.0.3   - Whole-list picture is now one merged table
+  - "Save whole list as image (PNG)..." now saves everything as ONE big merged list (tiers with the same name are combined across
+    categories, like the Merged view). Item frames are plain - the category colour on the frames is only for the editor.
+  - Look: dark game-dirt background, a stripe of the tier colours under the title, light lines separating the tiers, game font, item frames around every item.
+  - Saving a single category as an image (its right-click menu > Save as image) uses the same look, with that category's own tiers
+    and its name as the title.
+
+1.1.0   - A Minecraft world behind the whole app (prototype)
+  - The black/tiled-dirt background is replaced by a drawn cross-section of a world, built from your own game's block textures:
+      * Top bar and tabs: grass and dirt (the dirt is the Programmer Art pack's, when your launcher has it).
+      * Behind the columns: stone, with granite / diorite / andesite patches, a few coal, copper, iron and lapis deposits, and a
+        little dirt melting in from above. Nothing touches the dirt or the bottom edge of the stone.
+      * Behind the unrated dock: stone mixing into deepslate, then tuff, ore veins (iron, gold, redstone, diamond - diamond and
+        redstone only deep down) and finally sculk at the very bottom. It is much taller than the dock and slides as you scroll
+        the unrated list, so the end of a long list is the sculk.
+  - In the app, all three layers have the same darkness. Layer 2 (behind the columns) has fewer ores than the other layers.
+  - Full screen view and saved pictures use ONE continuous world instead (grass/dirt, stone, deepslate, sculk, top to bottom)
+    that gets steadily darker from the top to the sculk, behind the tier list.
+  - The world is generated the same way every time (fixed seed) and is redrawn when you resize the window.
+  - Panels use thin light lines instead of black ones.
+  - New app icon (build/icon.icns for Mac, icon.ico for Windows, a set of PNGs for Linux) and a new pixel-art logo in the top-left
+    of the window instead of the text. The logo ships in three sizes (40, 80, 120 px tall) so it stays sharp on normal, Retina and
+    3x screens. Running from source on a Mac (npm start) shows the new icon in the Dock too.
+  - The two source images (icon and logo) are kept in assets/branding/, with a README that has room for the image prompts.
+  - The game look is rebuilt once, automatically, at the next start from your installed jar (to copy the extra block textures; older game
+    versions without deepslate or sculk simply show stone there).

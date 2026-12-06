@@ -85,6 +85,17 @@
     if (mode === 'board') { root.style.setProperty('--fv', '64px'); requestAnimationFrame(fit); }
   }
 
+  // Background: the continuous world (grass/dirt -> stone -> deepslate -> sculk) with its darkness gradient, drawn to fit the screen.
+  let bgTimer = 0;
+  function paintBg() {
+    if (!root) return;
+    const u = window.World && World.continuousURL ? World.continuousURL(window.innerWidth, window.innerHeight) : null;
+    root.style.backgroundImage = u ? 'url("' + u + '")' : '';
+    root.style.backgroundSize = '100% 100%'; root.style.imageRendering = 'pixelated';
+    root.classList.toggle('fv-world', !!u);
+  }
+  const repaintBg = () => { clearTimeout(bgTimer); bgTimer = setTimeout(paintBg, 120); };
+
   function onKey(e) {
     if (!root) return;
     if (e.key === 'Escape') { e.preventDefault(); close(); }
@@ -104,6 +115,8 @@
     document.body.append(root);
     document.body.classList.add('fv-open');
     render();
+    if (window.World && World.load) World.load().then(paintBg); else paintBg();
+    window.addEventListener('resize', repaintBg);
     document.addEventListener('keydown', onKey, true);
     window.addEventListener('resize', refit);
     unsub = App.store.on ? App.store.on(() => render()) : null;
@@ -117,6 +130,7 @@
     scrolls = [];
     document.removeEventListener('keydown', onKey, true);
     window.removeEventListener('resize', refit);
+    window.removeEventListener('resize', repaintBg);
     if (typeof unsub === 'function') unsub();
     unsub = null;
     if (!fromFs && document.fullscreenElement) document.exitFullscreen().catch(() => {});

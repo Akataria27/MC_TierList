@@ -259,6 +259,7 @@ function createWindow() {
     minHeight: 600,
     backgroundColor: '#17181c',
     title: 'MC Tier List',
+    icon: appIcon(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -274,7 +275,12 @@ function createWindow() {
   win.on('closed', () => { win = null; });
 }
 
+// The app icon for the window (Windows, Linux) and the Dock when running from source on a Mac. Packaged builds get theirs from build/.
+function appIcon() {
+  try { const f = path.join(__dirname, 'build', 'icon.png'); return fs.existsSync(f) ? f : undefined; } catch (e) { return undefined; }
+}
 app.whenReady().then(() => {
+  if (process.platform === 'darwin' && app.dock && appIcon()) { try { app.dock.setIcon(appIcon()); } catch (e) { /* default icon */ } }
   fs.mkdirSync(ITEMS_DIR, { recursive: true });
   fs.mkdirSync(BACKUP_DIR, { recursive: true });
   try { fs.rmSync(STAGING(), { recursive: true, force: true }); } catch (e) { /* leftover from a crash */ }

@@ -588,3 +588,27 @@ body.fv-open .fullview { position: fixed; inset: 0; z-index: 2147483000; backgro
 .menu-ico canvas { width: 14px; height: 28px; }
 /* 1.0: the big item picture sits centred above its name (it is display:block, so text-align did not centre it) */
 .sc-left > .px, .sc-left > .missing { margin-left: auto; margin-right: auto; }
+
+/* v1.0.4: the background is a drawn world (world.js): grass + dirt behind the top bar and tabs, stone behind the columns,
+   deepslate to sculk behind the dock. It replaces the tiled dirt, and the panels on top get lighter lines and fewer shadows. */
+body.mc-world::before { display: none; }
+body.mc-world .topbar, body.mc-world .tabs, body.mc-world .dock { background: rgba(0, 0, 0, 0.3); border-color: rgba(255, 255, 255, 0.22); }
+body.mc-world .topbar { border-bottom: 2px solid rgba(255, 255, 255, 0.22); }
+body.mc-world .tabs { border-bottom: 2px solid rgba(255, 255, 255, 0.22); }
+body.mc-world .dock { border-top: 2px solid rgba(255, 255, 255, 0.22); }
+body.mc-world .col { background: rgba(0, 0, 0, 0.3); }
+body.mc-world .col-head { background: rgba(0, 0, 0, 0.26); }
+body.mc-world .tier-zone, body.mc-world .tray-zone { background: rgba(0, 0, 0, 0.28); }
+body.mc-world .tier-row { border-bottom-color: rgba(255, 255, 255, 0.18); }
+body.mc-world .tiers { border-color: rgba(255, 255, 255, 0.22); }
+
+/* Full screen with the world behind it: translucent panels so the background shows through. */
+body.mc-world .fullview.fv-world .fv-head { background: rgba(0, 0, 0, 0.35); border-bottom: 2px solid rgba(255, 255, 255, 0.22); }
+body.mc-world .fullview.fv-world .fv-row { background: rgba(0, 0, 0, 0.35); }
+body.mc-world .fullview.fv-world .fv-card { background: rgba(0, 0, 0, 0.3); border-color: rgba(255, 255, 255, 0.22); }
+body.mc-world .fullview.fv-world .fv-card-head { background: rgba(0, 0, 0, 0.3); }
+body.mc-world .fullview.fv-world .fv-card .fv-row { border-top-color: rgba(255, 255, 255, 0.18); background: none; }
+
+/* v1.0.4: the pixel-art wordmark replaces the text in the top-left. 40px tall; 80px and 120px copies are used on 2x and 3x screens,
+   so it is always an exact whole-number scale and stays sharp. */
+.brand-logo { display: block; height: 40px; width: auto; image-rendering: pixelated; margin-right: 10px; user-select: none; -webkit-user-drag: none; }

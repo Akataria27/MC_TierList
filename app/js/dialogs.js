@@ -280,6 +280,9 @@
       h('p', { class: 'muted share-note' }, 'Your friend needs to import the same Minecraft version from their own jar first (the code holds your rankings, not the pictures).'),
       codeBox, info,
       h('div', { class: 'btn-row left' }, copyBtn, saveBtn),
+      h('h3', { class: 'share-h' }, 'Share a picture'),
+      h('p', { class: 'muted share-note' }, 'Saves one PNG of everything you have ranked, as one big merged list (tiers with the same name combined).'),
+      h('div', { class: 'btn-row left' }, h('button', { class: 'btn', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await A.exportWholeList(); } finally { b.disabled = false; } } }, 'Save whole list as image (PNG)…')),
       h('h3', { class: 'share-h' }, 'Load a code'),
       pasteBox, status,
       h('div', { class: 'btn-row left' }, loadBtn, fileBtn));
