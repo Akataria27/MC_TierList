@@ -336,6 +336,11 @@ NEW IN 0.4.1
   - New app icon (build/icon.icns for Mac, icon.ico for Windows, a set of PNGs for Linux) and a new pixel-art logo in the top-left
     of the window instead of the text. The logo ships in three sizes (40, 80, 120 px tall) so it stays sharp on normal, Retina and
     3x screens. Running from source on a Mac (npm start) shows the new icon in the Dock too.
+  - Mac icon fix: the icon now has the usual transparent margin and soft shadow (build/icon.icns, and build/icon-mac.png for npm start), so
+    it is the same size as other apps in the Dock and Cmd+Tab. Windows and Linux keep the full-size picture.
+  - Sharper 3D icons: blocks, stairs, chests, heads, banners, shields and the other items drawn in 3D are now 128 x 128 pixels instead of 64 x 64
+    (flat sprites such as swords and food are unchanged). To redraw your existing icons, use Menu > Import and pick the SAME jar again: it
+    refreshes the icons and keeps all your rankings. The size is the OUT setting near the top of the 3D section in lib/jar/render.js.
   - The two source images (icon and logo) are kept in assets/branding/, with a README that has room for the image prompts.
   - The game look is rebuilt once, automatically, at the next start from your installed jar (to copy the extra block textures; older game
     versions without deepslate or sculk simply show stone there).

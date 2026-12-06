@@ -280,7 +280,10 @@ function appIcon() {
   try { const f = path.join(__dirname, 'build', 'icon.png'); return fs.existsSync(f) ? f : undefined; } catch (e) { return undefined; }
 }
 app.whenReady().then(() => {
-  if (process.platform === 'darwin' && app.dock && appIcon()) { try { app.dock.setIcon(appIcon()); } catch (e) { /* default icon */ } }
+  // On a Mac the Dock / Cmd+Tab icon needs the transparent margin and soft shadow that every Mac icon has (build/icon-mac.png).
+  if (process.platform === 'darwin' && app.dock) {
+    try { const m = path.join(__dirname, 'build', 'icon-mac.png'); if (fs.existsSync(m)) app.dock.setIcon(m); else if (appIcon()) app.dock.setIcon(appIcon()); } catch (e) { /* default icon */ }
+  }
   fs.mkdirSync(ITEMS_DIR, { recursive: true });
   fs.mkdirSync(BACKUP_DIR, { recursive: true });
   try { fs.rmSync(STAGING(), { recursive: true, force: true }); } catch (e) { /* leftover from a crash */ }
