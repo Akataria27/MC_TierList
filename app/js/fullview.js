@@ -139,5 +139,6 @@
   window.api.onToggleFullView && window.api.onToggleFullView(() => (root ? close() : open()));
 
   A.fullView = open;
+  A.fullViewClose = () => close();
   A.fullViewOpen = () => !!root;
 })();

@@ -252,6 +252,8 @@
         }
       } },
       { label: 'Open data folder', onClick: () => window.api.openDataFolder() },
+      '-',
+      { label: 'Exit full screen (if the window is stuck)', onClick: () => { if (A.fullViewClose) A.fullViewClose(); window.api.exitFullScreen(); } },
     ].filter(Boolean));
   }
 

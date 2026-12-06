@@ -344,3 +344,8 @@ NEW IN 0.4.1
   - The two source images (icon and logo) are kept in assets/branding/, with a README that has room for the image prompts.
   - The game look is rebuilt once, automatically, at the next start from your installed jar (to copy the extra block textures; older game
     versions without deepslate or sculk simply show stone there).
+
+1.1.1   - Fix: stuck full screen on Windows
+  - New item in the ... menu: "Exit full screen (if the window is stuck)". It closes the app's full screen view and puts the window back to a
+    normal window (it also lets go of kiosk / always-on-top and a maximized window).
+  - Pressing Esc now also takes the window out of full screen if it is still in it a moment later.

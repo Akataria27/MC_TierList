@@ -251,6 +251,20 @@ ipcMain.handle('open-text', async () => {
 
 ipcMain.handle('open-data-folder', () => shell.openPath(DATA_DIR));
 
+// "Exit full screen" in the ... menu: forces the window back to a normal window (for a stuck borderless full screen on Windows).
+ipcMain.handle('exit-fullscreen', () => {
+  if (!win || win.isDestroyed()) return { ok: false };
+  try { if (win.isKiosk()) win.setKiosk(false); } catch (e) { /* not in kiosk */ }
+  try { win.setFullScreen(false); } catch (e) { /* ignore */ }
+  try { if (process.platform === 'darwin') win.setSimpleFullScreen(false); } catch (e) { /* ignore */ }
+  try { win.setAlwaysOnTop(false); } catch (e) { /* ignore */ }
+  setTimeout(() => {
+    if (!win || win.isDestroyed()) return;
+    try { if (win.isMaximized()) win.unmaximize(); win.setMenuBarVisibility(true); } catch (e) { /* ignore */ }
+  }, 150);
+  return { ok: true };
+});
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1360,
@@ -270,6 +284,8 @@ function createWindow() {
   // F11 opens the app's own full-screen tier list view instead of the menu's plain window full screen.
   win.webContents.on('before-input-event', (e, input) => {
     if (input.type === 'keyDown' && input.key === 'F11') { e.preventDefault(); win.webContents.send('toggle-full-view'); }
+    // Safety net for Windows: if Esc leaves the window stuck in full screen, take it out of full screen.
+    if (input.type === 'keyDown' && input.key === 'Escape') setTimeout(() => { if (win && !win.isDestroyed() && win.isFullScreen()) win.setFullScreen(false); }, 250);
   });
   win.loadURL('app://local/index.html');
   win.on('closed', () => { win = null; });

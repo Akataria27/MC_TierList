@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('api', {
   exportProgress: (state) => ipcRenderer.invoke('export-progress', state),
   importProgress: () => ipcRenderer.invoke('import-progress'),
   openDataFolder: () => ipcRenderer.invoke('open-data-folder'),
+  exitFullScreen: () => ipcRenderer.invoke('exit-fullscreen'),
   backupNow: () => ipcRenderer.invoke('backup-now'),
   saveText: (text, name) => ipcRenderer.invoke('save-text', text, name),
   openText: () => ipcRenderer.invoke('open-text'),
