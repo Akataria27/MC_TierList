@@ -170,7 +170,7 @@
     if (!node.tray.length) trayZone.append(h('span', { class: 'muted tray-empty' }, 'Drop items here to add them without ranking.'));
     wireZone(trayZone, node.id, null);
     body.append(h('div', { class: 'tray' }, h('div', { class: 'tray-head' }, h('strong', null, 'Not ranked yet'), h('span', { class: 'muted' }, ' (' + node.tray.length + ')')), trayZone));
-    body.append(h('div', { class: 'tiers' }, ...node.rows.map((r) => rowEl(node, r, order))));
+    body.append(h('div', { class: 'tiers' + (Store.longLabels(node.rows) ? ' wide-labels' : '') }, ...node.rows.map((r) => rowEl(node, r, order))));
     return h('section', { class: 'col' + (node.done ? ' is-done' : ''), style: { '--c': node.color }, dataset: { cat: node.id } }, head, body);
   }
 
@@ -227,7 +227,7 @@
     const tile = (x) => { const t = itemTile(x.node, x.id, order); t.style.borderColor = x.node.color; t.style.boxShadow = 'inset 0 0 0 1px ' + x.node.color; t.title += ' · ' + x.node.title; return t; };
     const panel = h('section', { class: 'col merged-col', style: { '--c': '#888' } });
     panel.append(h('div', { class: 'col-head' }, h('div', { class: 'col-title' }, 'Merged'), h('span', { class: 'muted col-count' }, order.length)));
-    const body = h('div', { class: 'col-body' }, h('div', { class: 'tiers' }, ...tiers.map((t) => h('div', { class: 'tier-row' },
+    const body = h('div', { class: 'col-body' }, h('div', { class: 'tiers' + (Store.longLabels(tiers) ? ' wide-labels' : '') }, ...tiers.map((t) => h('div', { class: 'tier-row' },
       h('div', { class: 'tier-label', style: { background: t.color, color: contrastText(t.color) } }, h('span', null, t.label)),
       mergedZone(t, cats, ...t.items.map(tile))))));
     if (rest.length) body.append(h('div', { class: 'tray' }, h('div', { class: 'tray-head' }, h('strong', null, 'Not ranked yet'), h('span', { class: 'muted' }, ' (' + rest.length + ')')), h('div', { class: 'tray-zone zone' }, ...rest.map(tile))));

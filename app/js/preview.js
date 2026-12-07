@@ -1,5 +1,6 @@
 'use strict';
-// Right-click previews: armor trims on a full suit of armor (drag to turn it), and music discs (play the whole track).
+// Right-click previews: armor trims on a full suit of armor (drag to turn it), pots, banner patterns, paintings,
+// music discs (play the whole track) and goat horns.
 // Everything is drawn from textures and audio taken from the player's own Minecraft install; nothing is bundled.
 (() => {
   const A = window.App.actions;
@@ -350,6 +351,18 @@
     refresh();
   }
 
+  // ---- volume, shared by music discs and goat horns and remembered between launches ----
+  const VOLUME_KEY = 'mctl.volume';
+  function savedVolume() {
+    const v = parseFloat(localStorage.getItem(VOLUME_KEY));
+    return v >= 0 && v <= 1 ? v : 0.7;
+  }
+  function volumeRow(apply) {
+    const vol = h('input', { type: 'range', min: 0, max: 100, value: Math.round(savedVolume() * 100), class: 'disc-vol' });
+    vol.addEventListener('input', () => { const v = vol.value / 100; localStorage.setItem(VOLUME_KEY, String(v)); apply(v); });
+    return h('div', { class: 'disc-row' }, h('span', { class: 'muted' }, 'Volume'), vol);
+  }
+
   // ---- music disc dialog ------------------------------------------------------
   const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   async function discPlayer(item) {
@@ -369,8 +382,7 @@
     const play = h('button', { class: 'btn primary', type: 'button' }, 'Play');
     const seek = h('input', { type: 'range', min: 0, max: 1000, value: 0, class: 'disc-seek' });
     const time = h('div', { class: 'muted mono disc-time' }, '0:00 / 0:00');
-    const vol = h('input', { type: 'range', min: 0, max: 100, value: 70, class: 'disc-vol' });
-    audio.volume = 0.7;
+    audio.volume = savedVolume();
     let seeking = false;
     const paint = () => { const d = audio.duration || r.seconds || 0; if (!seeking) seek.value = d ? Math.round(audio.currentTime / d * 1000) : 0; time.textContent = fmt(audio.currentTime) + ' / ' + fmt(d); };
     play.addEventListener('click', () => { if (audio.paused) audio.play().catch((e) => { status.textContent = 'Could not play: ' + e.message; }); else audio.pause(); });
@@ -380,11 +392,75 @@
     audio.addEventListener('timeupdate', paint); audio.addEventListener('loadedmetadata', paint);
     seek.addEventListener('input', () => { seeking = true; const d = audio.duration || r.seconds || 0; time.textContent = fmt(seek.value / 1000 * d) + ' / ' + fmt(d); });
     seek.addEventListener('change', () => { const d = audio.duration || r.seconds || 0; audio.currentTime = seek.value / 1000 * d; seeking = false; });
-    vol.addEventListener('input', () => { audio.volume = vol.value / 100; });
     status.textContent = r.title;
     status.className = 'disc-title';
-    m.body.append(h('div', { class: 'disc-row' }, play, seek, time), h('div', { class: 'disc-row' }, h('span', { class: 'muted' }, 'Volume'), vol));
+    m.body.append(h('div', { class: 'disc-row' }, play, seek, time), volumeRow((v) => { audio.volume = v; }));
     audio.play().catch(() => { /* needs a click: the button is there */ });
+  }
+
+  // ---- goat horn: pick a call from the dropdown, press Play ---------------------------
+  let lastHorn = null;
+  async function hornPlayer() {
+    const m = openModal({ title: 'Goat horn', className: 'disc-modal' });
+    const status = h('div', { class: 'muted' }, 'Looking for the sounds…');
+    m.body.append(status);
+    const r = await window.api.hornInfo();
+    if (r.error || !r.ok) { status.textContent = r.error || 'Could not find the goat horn sounds.'; return; }
+    let cur = r.horns.some((x) => x.id === lastHorn) ? lastHorn : r.horns[0].id;
+    let audio = null, token = 0, closed = false;
+    const play = h('button', { class: 'btn primary horn-play', type: 'button' }, 'Play');
+    const stop = () => {
+      token++;
+      if (audio) { audio.pause(); URL.revokeObjectURL(audio.src); audio = null; }
+      play.textContent = 'Play';
+    };
+    const start = async () => {
+      stop();
+      const my = token;
+      try {
+        const resp = await fetch(r.horns.find((x) => x.id === cur).url);
+        if (!resp.ok) throw new Error('could not read the audio file');
+        const blob = await resp.blob();
+        if (my !== token || closed) return;
+        audio = new Audio(URL.createObjectURL(blob));
+        audio.volume = savedVolume();
+        audio.addEventListener('ended', () => { play.textContent = 'Play'; });
+        await audio.play();
+        play.textContent = 'Stop';
+      } catch (e) { if (my === token) { status.textContent = 'Could not play: ' + e.message; } }
+    };
+    play.addEventListener('click', () => { if (audio && !audio.paused) stop(); else start(); });
+    const pickSel = U.select({ value: cur, options: r.horns.map((x) => ({ value: x.id, label: x.name })), onChange: (v) => { cur = v; lastHorn = v; stop(); } });
+    const closeBase = m.close; m.close = () => { closed = true; stop(); closeBase(); };
+    status.textContent = '';
+    m.body.replaceChildren(h('div', { class: 'disc-row horn-row' }, pickSel, play), volumeRow((v) => { if (audio) audio.volume = v; }), status);
+  }
+
+  // ---- paintings: every variant as a thumbnail, the chosen one large ------------------
+  let lastPainting = null;
+  const paintingImg = (p, px) => h('img', { src: url('pt_' + p.id + '.png'), alt: p.title, draggable: 'false', class: 'pt-img', style: { width: p.w * px + 'px', height: p.h * px + 'px' } });
+  const currentPainting = (d) => d.paintings.find((p) => p.id === lastPainting) || d.paintings.find((p) => p.w === 2 && p.h === 2) || d.paintings[0];
+  async function paintingGallery() {
+    const d = await loadData();
+    if (!d || !d.paintings || !d.paintings.length) { U.toast('The painting pictures are not installed yet. Import your Minecraft jar again from the ⋯ menu.', null, 7000); return; }
+    const m = openModal({ title: 'Paintings', wide: true, className: 'pt-modal' });
+    const big = h('div', { class: 'pt-stage' }), name = h('div', { class: 'pt-title' }), who = h('div', { class: 'muted' }), size = h('div', { class: 'muted' });
+    const thumbs = new Map();
+    const show = (p) => {
+      lastPainting = p.id;
+      big.replaceChildren(paintingImg(p, Math.floor(320 / Math.max(p.w, p.h))));
+      name.textContent = p.title; who.textContent = p.author; size.textContent = p.w + ' x ' + p.h + ' blocks';
+      thumbs.forEach((el, id) => el.classList.toggle('on', id === p.id));
+    };
+    const grid = h('div', { class: 'pt-grid' }, d.paintings.map((p) => {
+      const el = h('button', { class: 'pt-thumb', type: 'button', title: p.title, onclick: () => show(p) }, paintingImg(p, 26));
+      thumbs.set(p.id, el);
+      return el;
+    }));
+    const closeBase = m.close; m.close = () => { closeBase(); if (A.repaintMini) A.repaintMini(); };
+    m.body.append(h('div', { class: 'pt-wrap' }, h('div', { class: 'pt-left' }, big, name, who, size), grid),
+      h('div', { class: 'muted ap-note' }, d.paintings.length + ' paintings · click one to see it large'));
+    show(currentPainting(d));
   }
 
   // ---- small previews inside the Random item card ---------------------------------
@@ -420,10 +496,10 @@
       const g = potGeometry(); v.setParts([[g.A, copyToCanvas(base)], [g.B, copyToCanvas(side, 16, 16)]]);
       return done();
     }
-    const bp = (d.banners || []).find((x) => x.item === id), bc = /^([a-z_]+)_banner$/.exec(id);
-    if (bp || (bc && DYES.some((q) => q[0] === bc[1]))) {
+    const bp = (d.banners || []).find((x) => x.item === id);
+    if (bp) {
       Object.assign(v, { cy: 22, dist: 118, yaw: 0.3, pitch: 0.2 });
-      const color = bc ? bc[1] : lastBan.color, pattern = bp ? bp.id : lastBan.pattern;
+      const color = lastBan.color, pattern = bp.id;
       const pc = lastBan.pcolor === color ? (color === 'black' ? 'white' : 'black') : lastBan.pcolor;
       const [base, mask] = await Promise.all([img('ar_ban_base.png'), img('ar_ban_' + (d.banners.some((x) => x.id === pattern) ? pattern : d.banners[0].id) + '.png')]);
       if (my !== mc.token) return false;
@@ -437,18 +513,29 @@
   let miniCur = null;
   A.repaintMini = async () => {
     if (!miniCur || !miniCur.box.isConnected || !data) return;
+    if (miniCur.it.id === 'painting') { fillPainting(miniCur.box, data); return; }
     const mc = miniCanvas(); if (!mc.view) return;
     mc.painted = null;
     if (await paintMini(miniCur.it, data).catch(() => false)) mc.view.draw();
   };
+  function fillPainting(box, d) {
+    if (!d || !d.paintings || !d.paintings.length) { box.remove(); return; }
+    const p = currentPainting(d);
+    box.replaceChildren(paintingImg(p, Math.floor(160 / Math.max(p.w, p.h))), h('div', { class: 'muted mini-hint' }, 'Click to see all paintings'));
+  }
   // Returns an element to put in the card (or null when this item has no preview). Clicking it opens the full window.
   A.miniPreview = (it) => {
     const id = it.id;
-    const kind = /^music_disc_/.test(id) ? 'disc' : (/smithing_template$/.test(id) || /_pottery_sherd$/.test(id) || /_banner(_pattern)?$/.test(id)) ? 'model' : null;
-    if (!kind) return null;
-    if (kind === 'disc') {
-      return h('button', { class: 'mini-prev mini-disc', type: 'button', title: 'Listen to this disc', onclick: () => discPlayer(it) }, h('div', null, 'Click to listen'), h('div', { class: 'muted' }, 'plays the whole track'));
+    const listen = (onclick, sub) => h('button', { class: 'mini-prev mini-disc', type: 'button', title: 'Click to listen', onclick }, h('div', null, 'Click to listen'), h('div', { class: 'muted' }, sub));
+    if (/^music_disc_/.test(id)) return listen(() => discPlayer(it), 'plays the whole track');
+    if (id === 'goat_horn') return listen(() => hornPlayer(), 'all the horn calls');
+    if (id === 'painting') {
+      const box = h('button', { class: 'mini-prev', type: 'button', title: 'Click to see all paintings', onclick: () => paintingGallery() }, h('div', { class: 'muted' }, 'Loading preview…'));
+      miniCur = { it, box };
+      loadData().then((d) => fillPainting(box, d));
+      return box;
     }
+    if (!(/smithing_template$/.test(id) || /_pottery_sherd$/.test(id) || /_banner_pattern$/.test(id))) return null;
     const box = h('button', { class: 'mini-prev', type: 'button', title: 'Click to open the full preview' });
     miniCur = { it, box };
     box.append(h('div', { class: 'muted' }, 'Loading preview…'));
@@ -471,6 +558,8 @@
     const id = it.id, out = [];
     const d = await loadData();
     if (/^music_disc_/.test(id)) out.push({ label: 'Listen to this disc…', onClick: () => discPlayer(it) });
+    if (id === 'goat_horn') out.push({ label: 'Listen to the goat horn…', onClick: () => hornPlayer() });
+    if (id === 'painting') out.push({ label: 'See the paintings…', onClick: () => paintingGallery() });
     if (d) {
       const pat = d.patterns.find((p) => p.item === id);
       if (pat) out.push({ label: 'Preview this armor trim…', onClick: () => armorPreview({ pattern: pat.id }) });
@@ -478,8 +567,7 @@
       if (sh) out.push({ label: 'Preview this sherd\u2026', onClick: () => potPreview({ sherd: sh.id }) });
       const bp = (d.banners || []).find((x) => x.item === id);
       if (bp) out.push({ label: 'Preview this banner pattern\u2026', onClick: () => bannerPreview({ pattern: bp.id }) });
-      const bc = /^([a-z_]+)_banner$/.exec(id);
-      if (bc && DYES.some((q) => q[0] === bc[1]) && (d.banners || []).length) out.push({ label: 'Preview this banner\u2026', onClick: () => bannerPreview({ color: bc[1] }) });
+
       if (id === 'netherite_upgrade_smithing_template') out.push({ label: 'Preview netherite armor…', onClick: () => armorPreview({ armor: 'netherite', noTrim: true }) });
     }
     return out;
@@ -488,4 +576,6 @@
   A.potPreview = potPreview;
   A.bannerPreview = bannerPreview;
   A.discPlayer = discPlayer;
+  A.hornPlayer = hornPlayer;
+  A.paintingGallery = paintingGallery;
 })();

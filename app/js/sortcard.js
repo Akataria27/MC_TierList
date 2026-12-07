@@ -8,11 +8,7 @@
   const used = (id) => { const i = recent.indexOf(id); if (i >= 0) recent.splice(i, 1); recent.unshift(id); };
   let open = null;
 
-  const tierKeys = (n) => { // letter -> row, using each label's first character
-    const map = new Map();
-    n.rows.forEach((r) => { const k = (r.label || '').trim().charAt(0).toLowerCase(); if (k && !map.has(k)) map.set(k, r); });
-    return map;
-  };
+  const tierKeys = (n) => Store.tierKeys(n.rows); // letter -> row
 
   A.sortCard = () => {
     if (open) return;

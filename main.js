@@ -4,6 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const { migrateLibrary, emptyLibrary } = require('./lib/items');
 const libmod = require('./lib/library');
+const listsmod = require('./lib/lists');
 const importer = require('./lib/jar/importer');
 const { findInstalledJars } = require('./lib/jar/detect');
 const musicmod = require('./lib/jar/music');
@@ -16,7 +17,7 @@ const ITEMS_DIR = path.join(DATA_DIR, 'items');
 const BACKUP_DIR = path.join(DATA_DIR, 'backups');
 const UI_DIR = path.join(DATA_DIR, 'ui');
 const LIB_FILE = path.join(DATA_DIR, 'library.json');
-const PROGRESS_FILE = path.join(DATA_DIR, 'progress.json');
+const lists = listsmod.create(DATA_DIR);
 const BACKUP_EVERY_MS = 30 * 60 * 1000;
 const BACKUPS_KEPT = 30;
 
@@ -24,7 +25,7 @@ let win = null;
 let building = null; // { build, staging } waiting for the user to confirm
 let importing = false;
 const STAGING = () => path.join(DATA_DIR, '.staging');
-let lastBackupAt = 0;
+const lastBackupAt = new Map(); // list id -> time of its last backup
 
 // Serve the UI and the item sprites from one origin so canvas export is never tainted.
 protocol.registerSchemesAsPrivileged([
@@ -49,27 +50,28 @@ function stamp() {
   return new Date().toISOString().replace(/[:.]/g, '-');
 }
 
-function pruneBackups() {
+function pruneBackups(prefix) {
   try {
-    const files = fs.readdirSync(BACKUP_DIR).filter((f) => f.startsWith('progress-') && f.endsWith('.json')).sort();
+    const files = fs.readdirSync(BACKUP_DIR).filter((f) => f.startsWith(prefix) && f.endsWith('.json')).sort();
     while (files.length > BACKUPS_KEPT) fs.rmSync(path.join(BACKUP_DIR, files.shift()), { force: true });
   } catch (e) { /* ignore */ }
 }
 
-function maybeBackup(force) {
-  if (!force && Date.now() - lastBackupAt < BACKUP_EVERY_MS) return;
-  if (!fs.existsSync(PROGRESS_FILE)) return;
+function maybeBackup(force, id) {
   try {
+    const list = id || lists.read().active, file = lists.fileOf(list), prefix = lists.backupPrefix(list);
+    if (!force && Date.now() - (lastBackupAt.get(list) || 0) < BACKUP_EVERY_MS) return;
+    if (!fs.existsSync(file)) return;
     fs.mkdirSync(BACKUP_DIR, { recursive: true });
-    fs.copyFileSync(PROGRESS_FILE, path.join(BACKUP_DIR, 'progress-' + stamp() + '.json'));
-    lastBackupAt = Date.now();
-    pruneBackups();
+    fs.copyFileSync(file, path.join(BACKUP_DIR, prefix + stamp() + '.json'));
+    lastBackupAt.set(list, Date.now());
+    pruneBackups(prefix);
   } catch (e) { /* ignore */ }
 }
 
-function newestValidBackup() {
+function newestValidBackup(prefix) {
   try {
-    const files = fs.readdirSync(BACKUP_DIR).filter((f) => f.startsWith('progress-') && f.endsWith('.json')).sort().reverse();
+    const files = fs.readdirSync(BACKUP_DIR).filter((f) => f.startsWith(prefix) && f.endsWith('.json')).sort().reverse();
     for (const f of files) {
       const data = readJson(path.join(BACKUP_DIR, f));
       if (data && data.v === 3 && data.nodes && Array.isArray(data.order)) return data;
@@ -78,26 +80,44 @@ function newestValidBackup() {
   return null;
 }
 
-ipcMain.handle('load', () => {
-  const library = readLibrary();
-  let progress = readJson(PROGRESS_FILE);
+// The saved progress of one list, from its newest backup if the file is damaged.
+function readList(id) {
+  const file = lists.fileOf(id);
+  let progress = readJson(file);
   let recovered = false;
-  if (!progress && fs.existsSync(PROGRESS_FILE)) {
-    progress = newestValidBackup();
+  if (!progress && fs.existsSync(file)) {
+    progress = newestValidBackup(lists.backupPrefix(id));
     recovered = !!progress;
   }
-  return { library, progress, recovered, dataDir: DATA_DIR };
+  return { progress, recovered };
+}
+
+ipcMain.handle('load', () => {
+  const library = readLibrary();
+  const index = lists.read();
+  return Object.assign({ library, lists: index, dataDir: DATA_DIR }, readList(index.active));
 });
 
-ipcMain.handle('save-progress', (e, state) => {
+ipcMain.handle('save-progress', (e, state, id) => {
   try {
-    maybeBackup();
-    writeAtomic(PROGRESS_FILE, JSON.stringify(state));
+    const index = lists.read(), list = id || index.active;
+    if (!lists.has(index, list)) return { ok: false, error: 'That tier list no longer exists.' };
+    maybeBackup(false, list);
+    const file = lists.fileOf(list);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    writeAtomic(file, JSON.stringify(state));
     return { ok: true };
   } catch (err) {
     return { ok: false, error: String(err) };
   }
 });
+
+// ---- tier lists ----------------------------------------------------------
+const opened = (index) => Object.assign({ ok: true, lists: index }, readList(index.active));
+ipcMain.handle('list-add', (e, name, state) => { try { return opened(lists.add(name, state)); } catch (err) { return failMsg(err); } });
+ipcMain.handle('list-select', (e, id) => { try { return opened(lists.select(String(id))); } catch (err) { return failMsg(err); } });
+ipcMain.handle('list-rename', (e, id, name) => { try { return { ok: true, lists: lists.rename(String(id), name) }; } catch (err) { return failMsg(err); } });
+ipcMain.handle('list-remove', (e, id) => { try { return opened(lists.remove(String(id))); } catch (err) { return failMsg(err); } });
 
 // ---- jar import ----------------------------------------------------------
 const failMsg = (e) => ({ error: String((e && e.message) || e) });
@@ -147,6 +167,7 @@ ipcMain.handle('jar-commit', (e, opts) => {
   if (!building) return { error: 'Nothing is waiting to be applied. Start the import again.' };
   try {
     const res = libmod.commit({ dataDir: DATA_DIR, lib: readLibrary(), build: building.build, staging: building.staging, renames: opts && opts.renames, backup: () => maybeBackup(true) });
+    try { lists.remapOthers(res.renames, res.purge, (id) => maybeBackup(true, id)); } catch (err) { /* the open list is still updated */ }
     let look = { ok: false };
     try { look = uimod.build(building.jar, UI_DIR); } catch (err) { look = { ok: false, error: String((err && err.message) || err) }; }
     building = null;
@@ -169,6 +190,16 @@ ipcMain.handle('disc-info', (e, itemId) => {
     return { ok: true, url: 'app://local/music/' + encodeURIComponent(String(itemId)) + '.ogg', title: r.title, seconds: r.seconds };
   } catch (err) { return failMsg(err); }
 });
+ipcMain.handle('horn-info', () => {
+  try {
+    const jars = findInstalledJars(), cur = readLibrary().version;
+    const j = jars.find((x) => x.version === cur) || jars[0];
+    if (!j) return { error: 'No installed Minecraft jar was found, so the goat horn sounds can\u2019t be located.' };
+    const r = musicmod.hornInfo(j.path);
+    if (!r.ok) return r;
+    return { ok: true, horns: r.horns.map((x) => { discFiles.set('horn_' + x.id, x.file); return { id: x.id, name: x.name, url: 'app://local/music/horn_' + x.id + '.ogg' }; }) };
+  } catch (err) { return failMsg(err); }
+});
 ipcMain.handle('ui-build', (e, file) => { try { return uimod.build(String(file), UI_DIR); } catch (err) { return failMsg(err); } });
 ipcMain.handle('ui-status', () => { try { return uimod.status(UI_DIR); } catch (err) { return { ok: false, complete: false, missing: [], border: 3 }; } });
 
@@ -176,7 +207,15 @@ ipcMain.handle('jar-undo-info', () => {
   const s = libmod.latestSnapshot(DATA_DIR);
   return s ? { ok: true, meta: s.meta } : { ok: false };
 });
-ipcMain.handle('jar-undo', () => { try { maybeBackup(true); return Object.assign({ ok: true }, libmod.undo(DATA_DIR)); } catch (err) { return failMsg(err); } });
+ipcMain.handle('jar-undo', () => {
+  try {
+    maybeBackup(true);
+    const snap = libmod.latestSnapshot(DATA_DIR), meta = (snap && snap.meta) || {};
+    const res = libmod.undo(DATA_DIR);
+    try { lists.remapOthers((meta.renames || []).map((x) => ({ from: x.to, to: x.from })), meta.addedIds, (id) => maybeBackup(true, id)); } catch (err) { /* the open list is still updated */ }
+    return Object.assign({ ok: true }, res);
+  } catch (err) { return failMsg(err); }
+});
 
 ipcMain.handle('clear-new-flags', () => {
   const lib = readLibrary(); let n = 0;
@@ -196,10 +235,11 @@ ipcMain.handle('save-image', async (e, dataUrl, name) => {
   return { ok: true, path: r.filePath };
 });
 
-ipcMain.handle('export-progress', async (e, state) => {
+ipcMain.handle('export-progress', async (e, state, name) => {
+  const safe = String(name || '').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase();
   const r = await dialog.showSaveDialog(win, {
-    title: 'Export progress',
-    defaultPath: 'mc-tierlist-progress.json',
+    title: 'Save tier list to a file',
+    defaultPath: safe ? safe + '.json' : 'mc-tierlist-progress.json',
     filters: [{ name: 'JSON', extensions: ['json'] }],
   });
   if (r.canceled || !r.filePath) return { canceled: true };
@@ -209,7 +249,7 @@ ipcMain.handle('export-progress', async (e, state) => {
 
 ipcMain.handle('import-progress', async () => {
   const r = await dialog.showOpenDialog(win, {
-    title: 'Restore progress from file',
+    title: 'Load a tier list file',
     properties: ['openFile'],
     filters: [{ name: 'JSON', extensions: ['json'] }],
   });
@@ -218,7 +258,7 @@ ipcMain.handle('import-progress', async () => {
   if (!data || !data.nodes || !Array.isArray(data.order)) {
     return { error: 'That file is not a tier list progress file.' };
   }
-  return { state: data };
+  return { state: data, name: path.basename(r.filePaths[0], '.json') };
 });
 
 ipcMain.handle('backup-now', () => {

@@ -46,8 +46,13 @@ HOW IT WORKS  (version 0.3: columns)
       what you have selected. Right-click any item for more (move to...).
 
   Rate with the keyboard: click tiles (e.g. in a category's "Not ranked yet" tray) and press
-  S/A/B/C/D/F - each tile goes to that tier of its own category. With one tile
-  selected, the next tray tile is selected for you, so you can just keep pressing letters.
+  the tier's letter (S/A/B/C/D/F by default) or its number (1 = top tier) - each tile goes to that tier of
+  its own category. With one tile selected, the next tray tile is selected for you, so you can just keep pressing.
+  If two tier names start with the same letter, the later one uses the next free letter in its name
+  ("Good" = G, "Great" = R). R on its own opens Random item, so use the number for a tier on R.
+
+  TIER LISTS: the button next to the logo switches between lists, and makes, renames, duplicates, deletes,
+  saves and loads them. The ... menu has "Remove all items..." to empty the open list's categories.
 
   Random item (button, or press R; called "Sort cards" before 0.4.5) shows one random unsorted item at a time:
       1-9   the categories YOU pinned to number keys (✕ frees a number, "+ number" on a
@@ -65,9 +70,8 @@ HOW IT WORKS  (version 0.3: columns)
   Save as image exports a category as a PNG (its ... menu).
 
 SAVING
-  Automatic. A moment after every change your rankings are written to
-  data/progress.json (the "Saved" badge at the top right confirms it), so you can
-  quit any time. Backups: see below.
+  Automatic. A moment after every change the open tier list is written to its file
+  (the "Saved" badge at the top right confirms it), so you can quit any time. Backups: see below.
 
 SHARING PROGRESS WITH A FRIEND (the Share button)
   Share > Copy code gives one block of text (about 11,000 characters for 1,500
@@ -88,8 +92,10 @@ YOUR DATA (all inside this folder, in data/)
   library.json    the item list (id, name, image, version added, tags)
   items/          the icons drawn from your jar
   snapshots/      pre-import copies used by Undo last import
-  progress.json   your rankings; autosaved a moment after every change
-  backups/        automatic copies of progress.json (every 30 min of use, newest 30 kept)
+  progress.json   your first tier list; autosaved a moment after every change
+  lists/          your other tier lists, one file each
+  lists.json      the names of your lists and which one is open
+  backups/        automatic copies of each list (every 30 min of use, newest 30 per list), plus deleted lists
   Copy the whole folder (without node_modules) to move everything to another computer.
   Menu > Export progress / Restore progress from file make a portable copy.
 
@@ -106,7 +112,7 @@ LOADING THE ITEMS FROM YOUR OWN MINECRAFT  (version 0.2)
       are refused with a clear message.
     * ~1,800 icons are drawn in a few seconds: flat items use their sprite at
       native size; blocks and chests, banners, heads, shields etc. are drawn as
-      64x64 icons the way the inventory shows them. Also generated: potions,
+      128x128 icons the way the inventory shows them. Also generated: potions,
       splash, lingering, tipped arrows (25 each) and one Enchanted Book per
       enchantment (max level). Names come from the game's own English text.
     * Any item that can't be drawn gets a magenta/black placeholder icon and is
@@ -344,6 +350,26 @@ NEW IN 0.4.1
   - The two source images (icon and logo) are kept in assets/branding/, with a README that has room for the image prompts.
   - The game look is rebuilt once, automatically, at the next start from your installed jar (to copy the extra block textures; older game
     versions without deepslate or sculk simply show stone there).
+
+1.2.0   - Tier lists, paintings, goat horn, and tier name fixes
+  - Several tier lists: the new button next to the logo switches lists and can make, rename, duplicate, delete,
+    save to a file and load from a file. Loading a file adds a new list; it never overwrites the one you have.
+    Your existing progress becomes "My list".
+  - Paintings: right-click the Painting item > "See the paintings..." for every painting with its title, artist and size.
+    The Random item card shows a small one.
+  - Goat horn: right-click it > "Listen to the goat horn..." to pick a call from the dropdown and press Play.
+  - The volume of the music disc and goat horn players is remembered.
+  - Banner patterns now use the game's own names ("Bend Sinister" instead of "Stripe Downright").
+    Plain coloured banners no longer open the banner window; banner pattern items still do.
+  - Long tier names get a wider label that wraps between words, also in full screen and saved pictures
+    (pictures used to cut names after 8 characters).
+  - Tiers can be picked with number keys, and two names starting with the same letter both get a letter.
+    Full screen now joins "Good" and "good" like the Merged view does.
+  - ... menu > "Remove all items...": everything goes back to Unrated. Categories and tier names stay,
+    Done categories are skipped, and Undo works.
+  - A brand new list starts with one empty "Favourites" category.
+  - Fix: loading a file or code now keeps the Random item number keys.
+  - The game look is rebuilt once at the next start (to copy the paintings and banner names).
 
 1.1.1   - Fix: stuck full screen on Windows
   - New item in the ... menu: "Exit full screen (if the window is stuck)". It closes the app's full screen view and puts the window back to a

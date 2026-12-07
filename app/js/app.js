@@ -1,10 +1,11 @@
 // App shell: top bar, category tabs, columns, autosave, image export.
 (function () {
   'use strict';
-  const { h, toast, popMenu, debounce, confirmDialog } = U;
+  const { h, toast, popMenu, debounce, confirmDialog, promptDialog } = U;
   const A = App.actions;
 
   let store = null;
+  let lists = { active: 'main', lists: [{ id: 'main', name: 'My list' }] }; // the saved tier lists and which one is open
   let tabDrag = null; // id of the category tab being dragged
   let saveState = 'saved'; // saved | saving | error
   let saveError = '';
@@ -14,7 +15,7 @@
     saveState = 'saving';
     paintSaveStatus();
     try {
-      const r = await window.api.saveProgress(store.state);
+      const r = await window.api.saveProgress(store.state, lists.active);
       saveState = r && r.ok ? 'saved' : 'error';
       saveError = r && r.error ? r.error : '';
     } catch (e) {
@@ -31,6 +32,89 @@
     el.className = 'save-status ' + saveState;
     el.textContent = saveState === 'saved' ? 'Saved' : saveState === 'saving' ? 'Saving…' : 'Save failed';
     el.title = saveError;
+  }
+
+  // ---- tier lists -------------------------------------------------------
+  // A list that has never been saved starts with one empty category, so there is somewhere to drop items.
+  function openProgress(progress) {
+    store.load(progress);
+    if (!progress) { store.createCategory({ title: 'Favourites' }); store.clearHistory(); }
+  }
+  const listName = () => (lists.lists.find((l) => l.id === lists.active) || lists.lists[0]).name;
+
+  // Saves the open list, then runs one of the list actions and shows whatever list it opened.
+  let switching = false;
+  async function changeList(action) {
+    if (switching) return false;
+    switching = true;
+    try {
+      scheduleSave.flush();
+      await doSave();
+      if (saveState === 'error') { toast('Your list could not be saved, so nothing was changed. ' + saveError, null, 8000); return false; }
+      const r = await action();
+      if (!r || r.error) { toast((r && r.error) || 'That did not work.', null, 7000); return false; }
+      App.sel.clear();
+      lists = r.lists;
+      openProgress(r.progress);
+      store.emit('view'); // redraws, and saves a brand new list
+      if (r.recovered) toast('That list’s file was unreadable, so its newest backup was loaded.', null, 9000);
+      return true;
+    } finally { switching = false; }
+  }
+
+  async function newList() {
+    const name = await promptDialog({ title: 'New tier list', label: 'Name', value: 'New list', confirmLabel: 'Create' });
+    if (name) changeList(() => window.api.listAdd(name, null));
+  }
+  async function renameList() {
+    const id = lists.active;
+    const name = await promptDialog({ title: 'Rename tier list', label: 'Name', value: listName() });
+    if (!name) return;
+    const r = await window.api.listRename(id, name);
+    if (r.error) { toast(r.error, null, 7000); return; }
+    lists = r.lists;
+    render('view');
+  }
+  async function saveListToFile() {
+    const res = await window.api.exportProgress(store.state, listName());
+    if (res && res.ok) toast('Saved to ' + res.path);
+  }
+  async function loadListFromFile() {
+    const res = await window.api.importProgress();
+    if (!res || res.canceled) return;
+    if (res.error) { toast(res.error, null, 7000); return; }
+    let state;
+    try { state = Share.sanitize(res.state); } catch (e) { toast(e.message, null, 7000); return; }
+    if (await changeList(() => window.api.listAdd(res.name, state))) toast('Loaded as a new tier list. Your other lists are unchanged.');
+  }
+  async function deleteList() {
+    const id = lists.active;
+    const ok = await confirmDialog({ title: 'Delete “' + listName() + '”?', message: 'This tier list and everything ranked in it is removed. Your other lists stay. A copy is kept in the data folder under backups.', confirmLabel: 'Delete', danger: true });
+    if (ok) changeList(() => window.api.listRemove(id));
+  }
+  function listMenu(e) {
+    const r = e.currentTarget.getBoundingClientRect();
+    popMenu(r.left, r.bottom + 4, [
+      { header: true, label: 'Tier lists' },
+      ...lists.lists.map((l) => ({ label: (l.id === lists.active ? '✓ ' : '') + l.name, onClick: () => { if (l.id !== lists.active) changeList(() => window.api.listSelect(l.id)); } })),
+      '-',
+      { label: 'New tier list…', onClick: newList },
+      { label: 'Rename…', onClick: renameList },
+      { label: 'Duplicate', onClick: () => changeList(() => window.api.listAdd(listName() + ' copy', store.state)) },
+      '-',
+      { label: 'Save to file…', onClick: saveListToFile },
+      { label: 'Load from file…', onClick: loadListFromFile },
+      '-',
+      { label: 'Delete this list…', danger: true, disabled: lists.lists.length < 2, onClick: deleteList },
+    ]);
+  }
+  async function removeAllItems() {
+    const n = store.removableCount();
+    if (!n) { toast('There are no items to remove (categories marked Done are left alone).'); return; }
+    const ok = await confirmDialog({ title: 'Remove all items?', message: (n === 1 ? '1 item goes' : 'All ' + n.toLocaleString() + ' items go') + ' back to Unrated. Your categories and tier names stay. Categories marked Done are skipped. You can undo this.', confirmLabel: 'Remove all', danger: true });
+    if (!ok) return;
+    App.sel.clear();
+    store.removeAll();
   }
 
   // ---- image export -----------------------------------------------------
@@ -77,6 +161,34 @@
       ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 3, y + F - 3, F - 3, 3); ctx.fillRect(x + F - 3, y + 3, 3, F - 3);
     } else if (look.frame) ctx.drawImage(look.frame, x, y, F, F);
     else { ctx.fillStyle = '#2d3037'; ctx.fillRect(x, y, F, F); ctx.strokeStyle = '#4a4e57'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, F - 2, F - 2); }
+  }
+  // Splits a tier name into lines no wider than maxW (between words; a single long word is cut).
+  function wrapLabel(ctx, label, maxW) {
+    const lines = [];
+    let line = '';
+    for (const word of String(label).trim().split(/\s+/)) {
+      const joined = line ? line + ' ' + word : word;
+      if (ctx.measureText(joined).width <= maxW) { line = joined; continue; }
+      if (line) lines.push(line);
+      line = '';
+      for (const ch of word) {
+        if (line && ctx.measureText(line + ch).width > maxW) { lines.push(line); line = ''; }
+        line += ch;
+      }
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+  // The biggest text size at which every word of the name fits whole, in at most the room the row has.
+  function fitLabel(ctx, label, maxW, maxH, mc) {
+    let size, lines;
+    for (size of [38, 28, 22, 18]) {
+      ctx.font = mc ? size + 'px MC' : '700 ' + Math.round(size * 0.84) + 'px -apple-system, system-ui, sans-serif';
+      lines = wrapLabel(ctx, label, maxW);
+      const whole = String(label).trim().split(/\s+/).every((w) => ctx.measureText(w).width <= maxW);
+      if (whole && lines.length * size <= maxH) break;
+    }
+    return { size, lines };
   }
   // nodes = the categories to merge into the picture; title = heading; file = suggested file name.
   async function exportList(nodes, title, file) {
@@ -137,8 +249,12 @@
         ctx.fillStyle = t.color; ctx.fillRect(x0 + 2, y, st.labelW - 2, rh);
         ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(x0 + 2, y, st.labelW - 2, 3);
         ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(x0 + 2, y + rh - 3, st.labelW - 2, 3);
-        ctx.font = look.mc ? '38px MC' : '700 32px -apple-system, system-ui, sans-serif'; ctx.textAlign = 'center';
-        if (look.mc && lc === '#ffffff' && !st.noShadow) text(t.label.slice(0, 8), x0 + st.labelW / 2, y + rh / 2, st.labelW - 16, lc); else { ctx.fillStyle = lc; ctx.fillText(t.label.slice(0, 8), x0 + st.labelW / 2, y + rh / 2, st.labelW - 16); }
+        ctx.textAlign = 'center';
+        const fit = fitLabel(ctx, t.label, st.labelW - 16, rh - 8, look.mc);
+        fit.lines.forEach((line, li) => {
+          const ly = y + rh / 2 + (li - (fit.lines.length - 1) / 2) * fit.size;
+          if (look.mc && lc === '#ffffff' && !st.noShadow) text(line, x0 + st.labelW / 2, ly, st.labelW - 16, lc); else { ctx.fillStyle = lc; ctx.fillText(line, x0 + st.labelW / 2, ly, st.labelW - 16); }
+        });
         ctx.textAlign = 'left';
       }
       ctx.fillStyle = st.divider || 'rgba(0,0,0,0.6)'; ctx.fillRect(x0 + 2, y + rh - 2, st.width - 4, 2);
@@ -168,6 +284,7 @@
     const total = s.activeItems().length, unrated = s.unratedItems().length;
     return h('header', { class: 'topbar' },
       h('img', { class: 'brand-logo', src: 'img/logo-40.png', srcset: 'img/logo-40.png 1x, img/logo-80.png 2x, img/logo-120.png 3x', alt: 'MC Tier List', draggable: 'false' }),
+      h('button', { class: 'btn list-btn', title: 'Switch, create, save or load tier lists', onclick: (e) => listMenu(e) }, listName() + ' ▾'),
       h('span', { class: 'muted stat', title: 'Items placed in a category' }, (total - unrated).toLocaleString() + ' / ' + total.toLocaleString() + ' sorted'),
       h('span', { class: 'spacer' }),
       h('span', { id: 'save-status', class: 'save-status ' + saveState, title: saveError }, saveState === 'saved' ? 'Saved' : saveState === 'saving' ? 'Saving…' : 'Save failed'),
@@ -253,6 +370,8 @@
       } },
       { label: 'Open data folder', onClick: () => window.api.openDataFolder() },
       '-',
+      { label: 'Remove all items…', danger: true, onClick: removeAllItems },
+      '-',
       { label: 'Exit full screen (if the window is stuck)', onClick: () => { if (A.fullViewClose) A.fullViewClose(); window.api.exitFullScreen(); } },
     ].filter(Boolean));
   }
@@ -269,8 +388,8 @@
     if (kind !== 'view') A.renderDock();
   }
 
-  // ---- rate the selected tiles with a tier letter -----------------------
-  // Each item goes to the tier with that letter in ITS OWN category. With one tile selected from a
+  // ---- rate the selected tiles with a tier letter or number -------------
+  // Each item goes to the tier with that letter (or in that position, 1 = top) in ITS OWN category. With one tile selected from a
   // tray, the next tray tile is selected afterwards so you can keep pressing letters.
   function rateSelection(letter) {
     const ids = [...App.sel];
@@ -280,7 +399,7 @@
       const home = store.homeOf(id), n = home && store.node(home);
       if (!n) { nohome++; continue; }
       if (n.done) continue;
-      const row = n.rows.find((r) => r.label.trim().charAt(0).toLowerCase() === letter);
+      const row = /^[1-9]$/.test(letter) ? n.rows[Number(letter) - 1] : Store.tierKeys(n.rows).get(letter);
       if (!row) { noRow++; continue; }
       if (store.placeItems(n.id, [id], row.id, Infinity)) moved++;
     }
@@ -290,7 +409,7 @@
     Tiers.paintSel();
     if (App.sel.size) { const el = document.querySelector('[data-item="' + [...App.sel][0] + '"]'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); }
     if (nohome) toast(nohome + ' selected item' + (nohome === 1 ? ' is' : 's are') + ' not in a category yet: drag ' + (nohome === 1 ? 'it' : 'them') + ' onto a tab first.');
-    else if (noRow && !moved) toast('No tier starting with “' + letter.toUpperCase() + '” in that category.');
+    else if (noRow && !moved) toast(/^[1-9]$/.test(letter) ? 'That category has no tier number ' + letter + '.' : 'No tier for “' + letter.toUpperCase() + '” in that category.');
     return true;
   }
 
@@ -300,7 +419,7 @@
     const tag = (e.target && e.target.tagName) || '';
     const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
     const mod = e.metaKey || e.ctrlKey;
-    if (!mod && !e.altKey && !typing && App.sel.size && /^[a-z]$/i.test(e.key) && e.key.toLowerCase() !== 'r' && !document.querySelector('.backdrop')) {
+    if (!mod && !e.altKey && !typing && App.sel.size && /^[a-z1-9]$/i.test(e.key) && e.key.toLowerCase() !== 'r' && !document.querySelector('.backdrop')) {
       if (rateSelection(e.key.toLowerCase())) { e.preventDefault(); return; }
     }
     if (mod && e.key.toLowerCase() === 'z' && !typing) {
@@ -319,7 +438,7 @@
   });
 
   window.addEventListener('beforeunload', () => {
-    if (store && saveState !== 'saved') window.api.saveProgress(store.state);
+    if (store && saveState !== 'saved') window.api.saveProgress(store.state, lists.active);
   });
 
   // ---- boot -------------------------------------------------------------
@@ -328,7 +447,8 @@
     const data = await window.api.load();
     store = new Store(data.library);
     App.store = store;
-    store.load(data.progress);
+    lists = data.lists;
+    openProgress(data.progress);
     store.on((kind) => {
       render(kind);
       if (kind === 'change' || kind === 'view') scheduleSave();

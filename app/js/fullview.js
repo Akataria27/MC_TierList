@@ -24,21 +24,22 @@
     d.style.background = color; d.style.color = U.contrastText(color);
     return d;
   }
-  // Tier names in the order they first appear, with the first colour seen for each.
+  // Tier names in the order they first appear, with the first spelling and colour seen for each.
+  // Like the Merged view, "Good" and "good" are the same tier.
+  const keyOf = (label) => String(label).trim().toLowerCase();
   function tierLabels(list) {
-    const order = [], color = {};
-    for (const c of list) for (const r of c.rows) { if (!(r.label in color)) { order.push(r.label); color[r.label] = r.color; } }
-    return { order, color };
+    const seen = new Map();
+    for (const c of list) for (const r of c.rows) if (!seen.has(keyOf(r.label))) seen.set(keyOf(r.label), { label: r.label, color: r.color });
+    return seen;
   }
 
   function renderBoard(body, list) {
-    const { order, color } = tierLabels(list);
     let n = 0;
-    for (const l of order) {
-      const its = list.flatMap((c) => items((c.rows.find((r) => r.label === l) || { entries: [] }).entries));
+    for (const [key, t] of tierLabels(list)) {
+      const its = list.flatMap((c) => items(c.rows.filter((r) => keyOf(r.label) === key).flatMap((r) => r.entries)));
       if (!its.length) continue;
       n += its.length;
-      body.append(h('div', { class: 'fv-row' }, label(l, color[l]), h('div', { class: 'fv-wrap' }, ...its.map((it) => tile(it)))));
+      body.append(h('div', { class: 'fv-row' }, label(t.label, t.color), h('div', { class: 'fv-wrap' }, ...its.map((it) => tile(it)))));
     }
     if (!n) body.append(h('div', { class: 'fv-empty' }, 'Nothing ranked in these categories yet.'));
     return n;
@@ -70,6 +71,7 @@
     if (!root) return;
     const { list, all } = cats();
     root.classList.toggle('fv-board', mode === 'board'); root.classList.toggle('fv-cards', mode === 'cards');
+    root.classList.toggle('fv-wide', list.some((c) => Store.longLabels(c.rows)));
     const body = h('div', { class: 'fv-body' });
     const n = mode === 'board' ? renderBoard(body, list) : renderCards(body, list);
     const what = all ? 'All categories' : list.length === 1 ? list[0].title : list.length + ' categories';

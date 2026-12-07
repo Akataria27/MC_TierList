@@ -102,7 +102,9 @@
       order.push(id);
     }
     const shown = (Array.isArray(raw.shown) ? raw.shown : []).filter((id) => nodes[id]);
-    return { v: 3, order, nodes, shown, showAll: raw.showAll === true };
+    // The number keys of the Random item card, in their nine places.
+    const pins = Array.isArray(raw.pins) ? Array.from({ length: 9 }, (_, i) => (order.includes(raw.pins[i]) ? raw.pins[i] : null)) : null;
+    return { v: 3, order, nodes, shown, showAll: raw.showAll === true, merged: raw.merged === true, pins };
   }
 
   function summarize(state) {
@@ -129,7 +131,7 @@
       app: 'mc-tierlist',
       v: 2,
       lib: { version: String((meta && meta.version) || ''), count: Number((meta && meta.count) || 0) },
-      state: { v: 3, order: state.order, nodes: state.nodes, shown: state.shown, showAll: !!state.showAll },
+      state: { v: 3, order: state.order, nodes: state.nodes, shown: state.shown, showAll: !!state.showAll, merged: !!state.merged, pins: state.pins || null },
     };
     const bytes = await deflate(new TextEncoder().encode(JSON.stringify(payload)));
     return PREFIX + '.' + toB64(bytes) + '.' + fnv(bytes);

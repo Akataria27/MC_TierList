@@ -22,6 +22,23 @@
   const noisyTag = (tag, count) => count > 200 || count < 2 || tag.startsWith('#minecraft:enchantable/');
   const keyOf = (id) => 'i:' + id;
 
+  // Which letter picks which tier: each name's first character, and when two names start the same way,
+  // the next free letter inside the later one. Digits, spaces and "-" are never used (they have other jobs).
+  function tierKeys(rows) {
+    const map = new Map(), rest = [];
+    for (const r of rows) {
+      const k = String(r.label || '').trim().charAt(0).toLowerCase();
+      if (k && !/[\d\s-]/.test(k) && !map.has(k)) map.set(k, r); else rest.push(r);
+    }
+    for (const r of rest) {
+      const k = [...String(r.label || '').toLowerCase()].find((c) => /[a-z]/.test(c) && !map.has(c));
+      if (k) map.set(k, r);
+    }
+    return map;
+  }
+  // Names longer than two characters need a wider label column.
+  const longLabels = (rows) => rows.some((r) => String(r.label || '').trim().length > 2);
+
   class Store {
     constructor(library) {
       this.library = library || { rev: 1, version: '', items: [] };
@@ -248,6 +265,20 @@
       });
     }
     removeItem(id) { return this.removeItems([id]); }
+    // Every item goes back to the unrated pool. Categories and tier names stay; done categories are left alone.
+    removableCount() { return this.categories({ open: true }).reduce((a, n) => a + this.allKeys(n).length, 0); }
+    removeAll() {
+      return this.mutate((s) => {
+        let c = 0;
+        for (const n of Object.values(s.nodes)) {
+          if (n.done) continue;
+          c += this.allKeys(n).length;
+          for (const r of n.rows) r.entries = [];
+          n.tray = [];
+        }
+        return c || false;
+      });
+    }
     reorderCategory(id, toIndex) {
       return this.mutate((s) => {
         const i = s.order.indexOf(id);
@@ -304,6 +335,8 @@
 
   Store.DEFAULT_ROWS = DEFAULT_ROWS;
   Store.noisyTag = noisyTag;
+  Store.tierKeys = tierKeys;
+  Store.longLabels = longLabels;
   root.Store = Store;
   if (typeof module !== 'undefined' && module.exports) module.exports = Store;
 })(typeof window !== 'undefined' ? window : globalThis);

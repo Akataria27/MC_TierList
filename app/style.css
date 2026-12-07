@@ -564,6 +564,37 @@ body.fv-open .fullview { position: fixed; inset: 0; z-index: 2147483000; backgro
 .disc-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .disc-seek { flex: 1; }
 .disc-vol { width: 160px; }
+.horn-row { justify-content: center; margin-top: 0; }
+.horn-play { min-width: 90px; }
+
+/* v1.2: long tier names get a wider label and wrap between words */
+.tiers.wide-labels .tier-row .tier-label { width: 96px; padding: 4px 6px; word-break: normal; overflow-wrap: anywhere; }
+.fullview.fv-board.fv-wide .fv-label { width: 112px; overflow-wrap: anywhere; padding: 0 4px; }
+.fullview.fv-cards.fv-wide .fv-card .fv-label { width: 84px; overflow-wrap: anywhere; padding: 0 4px; }
+.sc-tier { overflow-wrap: anywhere; }
+
+/* v1.2: tier list switcher in the top bar */
+.list-btn { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+/* the top bar stays on one line: the "sorted" count and a long list name are shortened first (narrow windows still wrap) */
+@media (min-width: 1200px) {
+  .topbar { flex-wrap: nowrap; }
+  .topbar > * { flex-shrink: 0; }
+  .topbar > .stat, .topbar > .list-btn { flex-shrink: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .topbar > .stat { flex-shrink: 4; }
+  .topbar > .spacer { flex-shrink: 1; min-width: 0; }
+}
+
+/* v1.2: painting gallery */
+.pt-modal { width: min(900px, 100%); }
+.pt-wrap { display: flex; gap: 16px; flex-wrap: wrap; }
+.pt-left { width: 340px; flex: none; text-align: center; }
+.pt-stage { height: 340px; display: grid; place-items: center; background: rgba(0, 0, 0, 0.45); border: 2px solid #000; }
+.pt-title { color: #ffff55; margin-top: 10px; }
+.pt-grid { flex: 1; min-width: 260px; max-height: 440px; overflow: auto; display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; }
+.pt-thumb { padding: 3px; background: none; border: 2px solid transparent; cursor: pointer; }
+.pt-thumb:hover { border-color: #888; }
+.pt-thumb.on { border-color: #fff; }
+.pt-img { display: block; image-rendering: pixelated; }
 
 /* v0.4.12: pot and banner previews */
 .ap-sides { display: flex; flex-direction: column; gap: 6px; }
