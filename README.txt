@@ -133,6 +133,21 @@ DONE CATEGORIES
   New game items that look like they belong in a done category are flagged
   (check badge in the Unrated grid, "Fits a finished list" filter, banner inside).
 
+REQUESTS AND WORKING WITH AN AI  (for contributors)
+  Changes the app needs are tracked as GitHub Issues: https://github.com/Akataria27/MC_TierList/issues
+  1. Anyone with a GitHub account can open an issue (New issue > Change request). It starts with the "needs-review" label.
+  2. A maintainer reads it and swaps that label for "approved". Only approved issues are worked on.
+  3. To work on them with an AI: open your AI tool (Claude Code or another) in your cloned copy of this folder. It reads AGENTS.md,
+     lists the approved issues, and reports them back to you. You choose which to do; it makes the changes locally so you can test them.
+  4. When you are ready, ask it for a commit message. A line "Fixes #12" in the message closes issue 12 when the commit reaches main.
+  To get an AI up to speed in a brand new conversation, open it in your cloned folder and say:
+     "Read README.txt and AGENTS.md, then wait for instructions."
+  After that you can describe a change in a sentence ("full screen is hard to exit on Windows"). It checks nobody has already asked for it,
+  then shows you a plain-text DRAFT of the issue. It asks after every version whether you want changes, and you go back and forth until it is right. Only when you confirm the draft does it give you
+  the ready-to-paste "gh issue create ..." command (it never gives the command before that). Say "list the approved issues" to see what is ready to work on.
+  The AI never commits or pushes by itself. One-time for maintainers: install the GitHub CLI (cli.github.com), run  gh auth login,
+  then  bash scripts/setup-issue-labels.sh  to create the labels.
+
 UPDATING TO A NEW MINECRAFT VERSION
   Import again with the new jar. The app compares it with your library:
     * new items get a NEW badge and a "New in 26.x" filter chip until you rate

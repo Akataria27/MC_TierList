@@ -1,0 +1,32 @@
+name: Change request
+description: Something to add, fix or change in the tier list app
+labels: ["needs-review"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! Keep it to one change per issue. A maintainer will look at it and mark it **approved** before anyone (or any AI) works on it.
+  - type: textarea
+    id: what
+    attributes:
+      label: What should change?
+      description: One or two sentences. Say what you see now and what you would like instead.
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where in the app / why?
+      description: Which screen, menu or button. Paste a screenshot if it helps.
+    validations:
+      required: false
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of change is it?
+      options:
+        - Bug (something is broken)
+        - Feature (something new)
+        - Look (colours, layout, pictures)
+    validations:
+      required: true
