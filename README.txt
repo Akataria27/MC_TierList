@@ -52,7 +52,8 @@ HOW IT WORKS  (version 0.3: columns)
   ("Good" = G, "Great" = R). R on its own opens Random item, so use the number for a tier on R.
 
   TIER LISTS: the button next to the logo switches between lists, and makes, renames, duplicates, deletes,
-  saves and loads them. The ... menu has "Remove all items..." to empty the open list's categories.
+  saves and loads them. Each list has its own Minecraft version (shown next to its name in that menu): New tier
+  list asks which version to use, and importing a jar only changes the lists on that version. The ... menu has "Remove all items..." to empty the open list's categories.
 
   Random item (button, or press R; called "Sort cards" before 0.4.5) shows one random unsorted item at a time:
       1-9   the categories YOU pinned to number keys (✕ frees a number, "+ number" on a
@@ -77,21 +78,21 @@ SHARING PROGRESS WITH A FRIEND (the Share button)
   Share > Copy code gives one block of text (about 11,000 characters for 1,500
   ranked items) that contains your whole list: categories, tiers and
   every placement. Your friend pastes it under "Load a code" and their list
-  becomes identical to yours.
-  * Your friend must import the same Minecraft version from their own jar first.
-    The code carries rankings, not pictures. Items they don't have yet show as "?"
-    tiles and fill in once they import them.
-  * Loading REPLACES the friend's current progress. A backup is saved first and
-    Undo works until the app is quit.
+  opens as a new tier list identical to yours.
+  * The code carries rankings and the Minecraft version, not pictures. The new list is made on that version:
+    straight away if your friend's app already has it, otherwise its items are imported from their own jar
+    of that version. Items they don't have show as "?" tiles until then.
+  * Loading never changes the friend's other lists.
   * Chat apps sometimes cut long messages: use "Save code as file" and send the
     .txt, and the friend uses "Load code from file". A damaged or incomplete
     code is detected and refused.
   * There are no short codes: the app is offline, so the code IS the data.
 
 YOUR DATA (all inside this folder, in data/)
-  library.json    the item list (id, name, image, version added, tags)
-  items/          the icons drawn from your jar
-  snapshots/      pre-import copies used by Undo last import
+  versions/       one folder per Minecraft version you imported, each with:
+    library.json    the item list (id, name, image, version added, tags)
+    items/          the icons drawn from your jar
+    snapshots/      pre-import copies used by Undo last import
   progress.json   your first tier list; autosaved a moment after every change
   lists/          your other tier lists, one file each
   lists.json      the names of your lists and which one is open
@@ -108,8 +109,8 @@ LOADING THE ITEMS FROM YOUR OWN MINECRAFT  (version 0.2)
       %APPDATA%\.minecraft\versions, Linux ~/.minecraft/versions). Or choose any
       client jar with "Choose a jar file...". Run the game version once in the
       launcher first so its jar is downloaded.
-    * Needs Minecraft 1.21.4 or newer (item definitions). Older or unrelated jars
-      are refused with a clear message.
+    * Works with Minecraft 1.13 and newer. Minecraft 1.12 or older, server jars and
+      jars that are not the game are refused with a message that says which it is.
     * ~1,800 icons are drawn in a few seconds: flat items use their sprite at
       native size; blocks and chests, banners, heads, shields etc. are drawn as
       128x128 icons the way the inventory shows them. Also generated: potions,
@@ -149,7 +150,8 @@ REQUESTS AND WORKING WITH AN AI  (for contributors)
   then  bash scripts/setup-issue-labels.sh  to create the labels.
 
 UPDATING TO A NEW MINECRAFT VERSION
-  Import again with the new jar. The app compares it with your library:
+  Open the list you want to move and import the new jar. Only that list moves to the new version (lists that
+  are already on the same version as the jar are refreshed too). The app compares the jar with the list's items:
     * new items get a NEW badge and a "New in 26.x" filter chip until you rate
       them (or press "Clear new flags")
     * removed items stay, marked "removed in 26.x", and are no longer offered
@@ -390,3 +392,47 @@ NEW IN 0.4.1
   - New item in the ... menu: "Exit full screen (if the window is stuck)". It closes the app's full screen view and puts the window back to a
     normal window (it also lets go of kiosk / always-on-top and a maximized window).
   - Pressing Esc now also takes the window out of full screen if it is still in it a moment later.
+
+1.2.1   - Older Minecraft versions, and a Minecraft version for each tier list  (issues #1 and #2)
+  Older versions (issue #1):
+  - Menu > Import items from Minecraft now accepts every version from 1.13 to 1.21.3, not only 1.21.4 and newer.
+    Those versions have no item definition files, so the app builds the item list from the jar's item models
+    (only models that have an English name, so animation frames like compass_05 or bow_pulling_1 are skipped)
+    and draws the icons from the same models and textures the game uses.
+  - Items the game draws in code have built-in shapes: chests, ender and trapped chests, shulker boxes, beds,
+    banners, shields, mob heads and skulls, the conduit and the decorated pot. 1.13 and 1.14 chests use the old
+    chest shape that matches their textures. The pictures still come from your jar; only the box sizes are built in.
+  - Colours the game keeps in code are read from your jar: potions, splash and lingering potions and tipped arrows,
+    and spawn eggs (before 1.21.5 they were one picture in two colours). Leather armour, leather horse armour,
+    grass, ferns, leaves, vines, lily pads, firework stars and maps get the game's default colours.
+  - Item tags are read from data/minecraft/tags/items (the folder's name before 1.21). Before 1.21 enchantments
+    were not data files, so the Enchanted Books come from the language file with a built-in table of top levels.
+  - Clearer refusals: a 1.12 (or older) jar, the server jar and a jar that is not the game each get their own
+    message saying what to choose instead.
+  - The game look (font, tabs, buttons, background) installs from older jars too: before 1.20 the font list is
+    font/default.json, and before 1.20.2 the tab and button pictures are cut out of the game's older sprite sheets.
+    Armor trim previews work from 1.20 (older folder layout handled); versions without trims still get the pot,
+    banner and painting pictures they have.
+  - Also fixes, for every version: banners of every colour were drawn white, and potion and tipped arrow liquids
+    were drawn black on 26.x jars. On 1.21.4 to 1.21.11 jars the code-drawn items (chests, banners, beds, heads,
+    copper golem statues ...) failed and showed the magenta placeholder; they are drawn now.
+  - To get the fixes for icons you already imported, import the same jar again (rankings are kept).
+
+  A Minecraft version for each tier list (issue #2):
+  - New tier list now asks for a name and a Minecraft version: the versions already in the app (used straight
+    away), the versions installed on this computer, or "Choose a jar file...". A version that is not in the app
+    yet is imported into the new list (same import window as before). "No items yet" makes the list without one.
+  - Every list keeps its own item set. Importing a jar changes only the open list and the lists on the jar's
+    version, so a 1.18 list and a 26.x list can sit side by side. The tier list menu shows each list's version.
+  - Importing another version into a list moves just that list: the new version's items are compared with the
+    list's old ones (NEW badges, removed items, renames you confirm), and lists on the old version stay as they
+    are. If another list already uses that version, its items are refreshed and this list joins it.
+  - Undo last import works on the open list's version. If that import moved the list to a new version, the list
+    goes back to its old version (the undone version's folder is kept in backups/).
+  - Share > Load a code opens the code as a NEW tier list on the version the code was made with (it no longer
+    replaces the open list). If that version isn't in the app, its jar is imported for the new list; if the
+    jar isn't on the computer either, the import window asks for it.
+  - Load from file and Duplicate make the new list on the open list's version.
+  - Your data moves by itself on the first start: data/library.json, items/ and snapshots/ go into
+    data/versions/<your version>/ and every existing list is set to that version. Before anything moves, the
+    lists and the library file are copied to data/backups/before-version-libraries-<time>/.

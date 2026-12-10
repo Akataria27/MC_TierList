@@ -2,9 +2,9 @@
 const { app, BrowserWindow, ipcMain, dialog, protocol, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { migrateLibrary, emptyLibrary } = require('./lib/items');
 const libmod = require('./lib/library');
 const listsmod = require('./lib/lists');
+const versionsmod = require('./lib/versions');
 const importer = require('./lib/jar/importer');
 const { findInstalledJars } = require('./lib/jar/detect');
 const musicmod = require('./lib/jar/music');
@@ -13,15 +13,15 @@ const uimod = require('./lib/jar/ui');
 
 const APP_DIR = path.join(__dirname, 'app');
 const DATA_DIR = process.env.MCTIER_DATA || (app.isPackaged ? path.join(app.getPath('userData'), 'data') : path.join(__dirname, 'data'));
-const ITEMS_DIR = path.join(DATA_DIR, 'items');
 const BACKUP_DIR = path.join(DATA_DIR, 'backups');
 const UI_DIR = path.join(DATA_DIR, 'ui');
-const LIB_FILE = path.join(DATA_DIR, 'library.json');
 const lists = listsmod.create(DATA_DIR);
+const versions = versionsmod.create(DATA_DIR); // one item library per Minecraft version (data/versions/<version>)
 const BACKUP_EVERY_MS = 30 * 60 * 1000;
 const BACKUPS_KEPT = 30;
 
 let win = null;
+let migrated = { migrated: false }; // result of moving an old single library into data/versions (at start)
 let building = null; // { build, staging } waiting for the user to confirm
 let importing = false;
 const STAGING = () => path.join(DATA_DIR, '.staging');
@@ -42,9 +42,9 @@ function writeAtomic(file, text) {
   fs.renameSync(tmp, file);
 }
 
-function readLibrary() {
-  return migrateLibrary(readJson(LIB_FILE) || emptyLibrary());
-}
+// The version library a list uses (the open list by default). Its key is null when the list has none yet.
+function activeKey(index) { const ix = index || lists.read(), k = lists.libOf(ix, ix.active); return versions.exists(k) ? k : null; }
+function readLibrary(key) { return versions.read(key === undefined ? activeKey() : key); }
 
 function stamp() {
   return new Date().toISOString().replace(/[:.]/g, '-');
@@ -93,9 +93,8 @@ function readList(id) {
 }
 
 ipcMain.handle('load', () => {
-  const library = readLibrary();
   const index = lists.read();
-  return Object.assign({ library, lists: index, dataDir: DATA_DIR }, readList(index.active));
+  return Object.assign({ library: readLibrary(activeKey(index)), lists: index, dataDir: DATA_DIR, migrated }, readList(index.active));
 });
 
 ipcMain.handle('save-progress', (e, state, id) => {
@@ -113,8 +112,14 @@ ipcMain.handle('save-progress', (e, state, id) => {
 });
 
 // ---- tier lists ----------------------------------------------------------
-const opened = (index) => Object.assign({ ok: true, lists: index }, readList(index.active));
-ipcMain.handle('list-add', (e, name, state) => { try { return opened(lists.add(name, state)); } catch (err) { return failMsg(err); } });
+const opened = (index) => Object.assign({ ok: true, lists: index, library: readLibrary(activeKey(index)) }, readList(index.active));
+// lib: the Minecraft version library the new list uses (null: none yet, the list's first import fills it)
+ipcMain.handle('list-add', (e, name, state, lib) => {
+  try {
+    if (lib && !versions.exists(String(lib))) return { error: 'Items for that Minecraft version are not in the app.' };
+    return opened(lists.add(name, state, lib ? String(lib) : null));
+  } catch (err) { return failMsg(err); }
+});
 ipcMain.handle('list-select', (e, id) => { try { return opened(lists.select(String(id))); } catch (err) { return failMsg(err); } });
 ipcMain.handle('list-rename', (e, id, name) => { try { return { ok: true, lists: lists.rename(String(id), name) }; } catch (err) { return failMsg(err); } });
 ipcMain.handle('list-remove', (e, id) => { try { return opened(lists.remove(String(id))); } catch (err) { return failMsg(err); } });
@@ -122,8 +127,12 @@ ipcMain.handle('list-remove', (e, id) => { try { return opened(lists.remove(Stri
 // ---- jar import ----------------------------------------------------------
 const failMsg = (e) => ({ error: String((e && e.message) || e) });
 
+// Installed launcher versions, plus the versions that already have items in the app (libs).
 ipcMain.handle('jar-installed', () => {
-  try { return { jars: findInstalledJars(), current: readLibrary().version }; } catch (e) { return { jars: [], current: '' }; }
+  let jars = [], libs = [];
+  try { jars = findInstalledJars(); } catch (e) { jars = []; }
+  try { libs = versions.all(); } catch (e) { libs = []; }
+  return { jars, libs, current: readLibrary().version, currentKey: activeKey() };
 });
 
 ipcMain.handle('jar-pick', async () => {
@@ -133,8 +142,9 @@ ipcMain.handle('jar-pick', async () => {
 
 ipcMain.handle('jar-inspect', (e, file) => {
   try {
-    const info = importer.inspect(String(file)), lib = readLibrary();
-    return { ok: true, version: info.version, itemCount: info.ids.length, relation: libmod.relation(lib, info.version), current: lib.version, path: info.jarPath };
+    const info = importer.inspect(String(file)), lib = readLibrary(), key = versions.keyOf(info.version.id);
+    return { ok: true, version: info.version, itemCount: info.ids.length, relation: libmod.relation(lib, info.version), current: lib.version, path: info.jarPath,
+      key, inApp: versions.exists(key), otherLists: lists.read().lists.filter((l) => l.lib === key).length };
   } catch (err) { return failMsg(err); }
 });
 
@@ -153,7 +163,8 @@ ipcMain.handle('jar-build', (e, file) => new Promise((resolve) => {
     if (m.type === 'progress') { if (win && !win.isDestroyed()) win.webContents.send('jar-progress', m.p); }
     else if (m.type === 'error') done({ error: m.error });
     else if (m.type === 'done') {
-      try { building = { build: m.result, staging, jar: String(file) }; done({ ok: true, plan: libmod.plan(readLibrary(), m.result) }); }
+      // the import is for the list that is open now; its plan is measured against that list's items
+      try { const index = lists.read(); building = { build: m.result, staging, jar: String(file), list: index.active, from: activeKey(index) }; done({ ok: true, plan: libmod.plan(readLibrary(building.from), m.result) }); }
       catch (err) { done(failMsg(err)); }
     }
   });
@@ -163,14 +174,33 @@ ipcMain.handle('jar-build', (e, file) => new Promise((resolve) => {
 
 ipcMain.handle('jar-cancel', () => { building = null; try { fs.rmSync(STAGING(), { recursive: true, force: true }); } catch (e) { /* ignore */ } return { ok: true }; });
 
+// Applies the import to the list that was open when it started (L, on version library K) and to the library of the
+// jar's version (V). Same version: V is refreshed and every list on it follows. Another version: L moves to V. V is made
+// from L's items (so new / removed / renamed items are found), or, when another list already uses V, V is refreshed and L
+// only takes the renames the player confirmed. Lists on other versions never change.
 ipcMain.handle('jar-commit', (e, opts) => {
   if (!building) return { error: 'Nothing is waiting to be applied. Start the import again.' };
   try {
-    const res = libmod.commit({ dataDir: DATA_DIR, lib: readLibrary(), build: building.build, staging: building.staging, renames: opts && opts.renames, backup: () => maybeBackup(true) });
-    try { lists.remapOthers(res.renames, res.purge, (id) => maybeBackup(true, id)); } catch (err) { /* the open list is still updated */ }
+    const b = building, L = b.list, K = b.from && versions.exists(b.from) ? b.from : null, V = versions.keyOf(b.build.version.id);
+    if (!lists.has(lists.read(), L)) return { error: 'That tier list no longer exists. Start the import again.' };
+    const created = !versions.exists(V), toExisting = V !== K && !created;
+    const asked = (opts && opts.renames) || [], valid = new Set(libmod.plan(readLibrary(K), b.build).renames.map((r) => r.from + '>' + r.to));
+    const listRenames = asked.filter((r) => valid.has(r.from + '>' + r.to));
+    const base = toExisting ? readLibrary(V) : readLibrary(K);
+    const res = libmod.commit({ dataDir: versions.dir(V), lib: base, build: b.build, staging: b.staging, renames: toExisting ? [] : listRenames,
+      oldItemsDir: V !== K && K && !toExisting ? path.join(versions.dir(K), 'items') : null,
+      meta: { list: L, fromLib: K, toLib: V, created, listRenames },
+      backup: () => maybeBackup(true, L) });
+    if (V !== K) lists.setLib(L, V);
+    // other lists on V get the library's own renames / removals (none when V was just made)
+    try { lists.remapOthers(res.renames, res.purge, (id) => maybeBackup(true, id), { lib: V }); } catch (err) { /* the open list is still updated */ }
     let look = { ok: false };
-    try { look = uimod.build(building.jar, UI_DIR); } catch (err) { look = { ok: false, error: String((err && err.message) || err) }; }
+    try { look = uimod.build(b.jar, UI_DIR); } catch (err) { look = { ok: false, error: String((err && err.message) || err) }; }
     building = null;
+    const index = lists.read();
+    res.library = readLibrary(activeKey(index));
+    res.lists = index;
+    if (toExisting) { res.renames = listRenames; res.purge = []; } // what the open list itself must change
     res.look = look;
     return res;
   } catch (err) { return failMsg(err); }
@@ -203,24 +233,44 @@ ipcMain.handle('horn-info', () => {
 ipcMain.handle('ui-build', (e, file) => { try { return uimod.build(String(file), UI_DIR); } catch (err) { return failMsg(err); } });
 ipcMain.handle('ui-status', () => { try { return uimod.status(UI_DIR); } catch (err) { return { ok: false, complete: false, missing: [], border: 3 }; } });
 
+// Undo last import works on the open list's version library.
 ipcMain.handle('jar-undo-info', () => {
-  const s = libmod.latestSnapshot(DATA_DIR);
-  return s ? { ok: true, meta: s.meta } : { ok: false };
+  const k = activeKey(); const s = k ? libmod.latestSnapshot(versions.dir(k)) : null;
+  return s ? { ok: true, meta: s.meta, moved: !!(s.meta.created || (s.meta.fromLib !== undefined && s.meta.fromLib !== k && s.meta.list)) } : { ok: false };
 });
 ipcMain.handle('jar-undo', () => {
   try {
-    maybeBackup(true);
-    const snap = libmod.latestSnapshot(DATA_DIR), meta = (snap && snap.meta) || {};
-    const res = libmod.undo(DATA_DIR);
-    try { lists.remapOthers((meta.renames || []).map((x) => ({ from: x.to, to: x.from })), meta.addedIds, (id) => maybeBackup(true, id)); } catch (err) { /* the open list is still updated */ }
-    return Object.assign({ ok: true }, res);
+    const index0 = lists.read(), K = activeKey(index0); if (!K) return { error: 'There is no import to undo.' };
+    const snap = libmod.latestSnapshot(versions.dir(K)); if (!snap) return { error: 'There is no import to undo.' };
+    const meta = snap.meta || {}, inv = (arr) => (arr || []).map((x) => ({ from: x.to, to: x.from }));
+    const back = meta.fromLib && versions.exists(meta.fromLib) ? meta.fromLib : null;
+    for (const l of index0.lists) if (l.lib === K) maybeBackup(true, l.id);
+    let fix; // what the open list must change: { renames, purge }
+    if (meta.created) {
+      // the import made this version's library: every list on it goes back to where the import's list came from
+      const ids = index0.lists.filter((l) => l.lib === K).map((l) => l.id);
+      versions.retire(K, BACKUP_DIR);
+      for (const id of ids) lists.setLib(id, back);
+      try { lists.remapOthers(inv(meta.renames), meta.addedIds, null, { ids: ids.filter((id) => id !== index0.active) }); } catch (err) { /* open list still fixed */ }
+      fix = { renames: inv(meta.renames), purge: meta.addedIds || [] };
+    } else {
+      libmod.undo(versions.dir(K));
+      const moved = meta.list && meta.fromLib !== undefined && (meta.fromLib || null) !== K;
+      if (moved && lists.has(lists.read(), meta.list)) lists.setLib(meta.list, back);
+      const others = index0.lists.filter((l) => l.lib === K && l.id !== index0.active && !(moved && l.id === meta.list)).map((l) => l.id);
+      try { lists.remapOthers(inv(meta.renames), meta.addedIds, null, { ids: others }); } catch (err) { /* open list still fixed */ }
+      if (moved && meta.list !== index0.active) try { lists.remapOthers(inv(meta.listRenames), [], null, { ids: [meta.list] }); } catch (err) { /* ignore */ }
+      fix = moved && meta.list === index0.active ? { renames: inv(meta.listRenames), purge: [] } : { renames: inv(meta.renames), purge: meta.addedIds || [] };
+    }
+    const index = lists.read();
+    return { ok: true, library: readLibrary(activeKey(index)), lists: index, meta, fix };
   } catch (err) { return failMsg(err); }
 });
 
 ipcMain.handle('clear-new-flags', () => {
   const lib = readLibrary(); let n = 0;
   for (const i of lib.items) if (i.new) { delete i.new; n++; }
-  if (n) { lib.rev++; writeAtomic(LIB_FILE, JSON.stringify(lib)); }
+  if (n && lib.key) { lib.rev++; const key = lib.key; delete lib.key; writeAtomic(path.join(versions.dir(key), 'library.json'), JSON.stringify(lib)); lib.key = key; }
   return { library: lib, cleared: n };
 });
 
@@ -340,16 +390,19 @@ app.whenReady().then(() => {
   if (process.platform === 'darwin' && app.dock) {
     try { const m = path.join(__dirname, 'build', 'icon-mac.png'); if (fs.existsSync(m)) app.dock.setIcon(m); else if (appIcon()) app.dock.setIcon(appIcon()); } catch (e) { /* default icon */ }
   }
-  fs.mkdirSync(ITEMS_DIR, { recursive: true });
   fs.mkdirSync(BACKUP_DIR, { recursive: true });
+  try { migrated = versions.migrate(lists); } catch (e) { migrated = { migrated: false, error: String((e && e.message) || e) }; console.error('Moving to version libraries failed:', e); }
   try { fs.rmSync(STAGING(), { recursive: true, force: true }); } catch (e) { /* leftover from a crash */ }
 
   protocol.handle('app', async (request) => {
     const u = new URL(request.url);
     const p = decodeURIComponent(u.pathname);
     let file = null;
-    if (p.startsWith('/items/')) {
-      file = path.join(ITEMS_DIR, path.basename(p));
+    const vm = /^\/items\/([^/]+)\/([^/]+)$/.exec(p);
+    if (vm) { // /items/<version>/<icon>
+      if (versions.valid(vm[1])) file = path.join(versions.dir(vm[1]), 'items', path.basename(vm[2]));
+    } else if (p.startsWith('/items/')) {
+      const k = activeKey(); if (k) file = path.join(versions.dir(k), 'items', path.basename(p));
     } else if (p.startsWith('/music/')) {
       file = discFiles.get(path.basename(p, '.ogg')) || null;
     } else if (p.startsWith('/ui/')) {

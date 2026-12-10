@@ -4,7 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('api', {
   load: () => ipcRenderer.invoke('load'),
   saveProgress: (state, list) => ipcRenderer.invoke('save-progress', state, list),
-  listAdd: (name, state) => ipcRenderer.invoke('list-add', name, state),
+  listAdd: (name, state, lib) => ipcRenderer.invoke('list-add', name, state, lib),
   listSelect: (id) => ipcRenderer.invoke('list-select', id),
   listRename: (id, name) => ipcRenderer.invoke('list-rename', id, name),
   listRemove: (id) => ipcRenderer.invoke('list-remove', id),

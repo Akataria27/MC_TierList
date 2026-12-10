@@ -5,30 +5,33 @@
   const A = window.App.actions;
 
   const REL_TEXT = {
-    first: 'First import: your library will be filled from this jar.',
-    same: 'Same version as your library. Icons, names and tags are refreshed; nothing is marked new.',
-    newer: 'Newer than your library. New items get a NEW badge and removed items are kept and marked.',
-    older: 'Older than your library. Items that are not in this version would be marked as removed.',
+    first: 'First import: this tier list gets its items from this jar.',
+    same: 'Same version as this tier list. Icons, names and tags are refreshed; nothing is marked new.',
+    newer: 'Newer than this tier list. New items get a NEW badge and removed items are kept and marked.',
+    older: 'Older than this tier list. Items that are not in this version would be marked as removed.',
   };
 
-  async function openImport() {
-    const store = App.store;
+  // opts.file: skip the chooser and use this jar. opts.forNew: the import fills a tier list that was just made.
+  // opts.note: a line shown above the chooser (e.g. which version a share code needs).
+  async function openImport(opts) {
+    const o = opts || {}, store = App.store;
     let busy = false, closed = false;
-    const modal = openModal({ title: 'Import items from Minecraft', wide: true, onClose: () => { closed = true; if (busy) window.api.jarCancel(); } });
+    const modal = openModal({ title: o.forNew ? 'Items for “' + A.currentListName() + '”' : 'Import items from Minecraft', wide: true, onClose: () => { closed = true; if (busy) window.api.jarCancel(); } });
     const body = modal.body;
     const show = (...nodes) => body.replaceChildren(...nodes.filter(Boolean));
 
     // ---- step 1: choose a jar
     const inst = await window.api.jarInstalled();
-    const cur = store.library.version;
+    const cur = store.library.version, inApp = new Set((inst.libs || []).map((l) => l.key));
     const pickRow = (j) => h('button', { class: 'jar-row', onclick: () => inspect(j.path) },
       h('strong', null, 'Minecraft ' + j.version),
-      j.version === cur ? h('span', { class: 'tag' }, 'in your library') : null,
+      j.version === cur ? h('span', { class: 'tag' }, 'this list’s version') : inApp.has(j.version) ? h('span', { class: 'tag' }, 'already in the app') : null,
       h('span', { class: 'muted mono jar-path' }, j.path));
 
     function chooser(errorText) {
       show(
-        h('p', { class: 'dialog-text' }, 'Pick the Minecraft version to read items from. Everything is taken from your own copy of the game, so nothing from Minecraft is bundled with this app or shared in tier list codes.'),
+        o.note ? h('div', { class: 'code-status ok' }, o.note) : null,
+        h('p', { class: 'dialog-text' }, 'Pick the Minecraft version to read items from. Only this tier list (and other lists on the same version) changes. Everything is taken from your own copy of the game, so nothing from Minecraft is bundled with this app or shared in tier list codes.'),
         errorText ? h('div', { class: 'code-status bad' }, errorText) : null,
         inst.jars.length ? h('div', { class: 'jar-list' }, h('div', { class: 'muted' }, 'Found on this computer'), ...inst.jars.map(pickRow))
           : h('div', { class: 'muted pad' }, 'No Minecraft launcher versions were found automatically. Choose the jar file yourself (it lives in the “versions” folder of your Minecraft folder, e.g. versions/26.3/26.3.jar).'),
@@ -45,13 +48,18 @@
       if (closed) return;
       if (r.error) { chooser(r.error); return; }
       const older = r.relation === 'older';
+      const sameVer = r.key === store.library.key, others = r.otherLists - (sameVer ? 1 : 0);
+      const scope = sameVer ? (others > 0 ? others + ' other tier list' + (others === 1 ? '' : 's') + ' on this version get the refreshed items too.' : '')
+        : r.inApp ? 'Minecraft ' + r.version.name + ' is already in the app' + (others > 0 ? ' (used by ' + others + ' other tier list' + (others === 1 ? '' : 's') + ')' : '') + '. Its items are refreshed and this list moves to it. Lists on other versions don’t change.'
+          : store.library.key ? 'This list moves to Minecraft ' + r.version.name + '. Your other lists stay on their versions.' : '';
       const ack = h('input', { type: 'checkbox' });
       const go = h('button', { class: 'btn primary', disabled: older, onclick: () => build(file) }, 'Import ' + r.itemCount.toLocaleString() + ' items');
       ack.addEventListener('change', () => { go.disabled = !ack.checked; });
       show(
         h('h3', { class: 'share-h' }, 'Minecraft ' + r.version.name),
         h('p', { class: 'dialog-text' }, r.itemCount.toLocaleString() + ' items found, plus potions, tipped arrows and enchanted books. ' + REL_TEXT[r.relation]),
-        older ? h('div', { class: 'code-status bad' }, 'Your library is on ' + r.current + ', which is newer than this jar. You can still import it (and undo afterwards), but newer items will be marked removed.') : null,
+        scope ? h('p', { class: 'dialog-text' }, scope) : null,
+        older ? h('div', { class: 'code-status bad' }, 'This tier list is on ' + r.current + ', which is newer than this jar. You can still import it (and undo afterwards), but newer items will be marked removed.') : null,
         older ? h('label', { class: 'check' }, ack, h('span', null, 'I understand, import the older version anyway')) : null,
         h('p', { class: 'muted' }, 'Drawing every icon takes a few seconds. Your rankings are saved first.'),
         h('div', { class: 'btn-row' }, h('button', { class: 'btn', onclick: () => chooser() }, 'Back'), go));
@@ -103,6 +111,7 @@
       const r = await window.api.jarCommit({ renames });
       if (r.error) { chooser('Could not apply the import: ' + r.error); return; }
       store.setLibrary(r.library);
+      A.setLists(r.lists);
       const look = r.look && r.look.ok ? !!(await U.loadLook()) : false;
       const map = {}; r.renames.forEach((x) => { map[x.from] = x.to; });
       if (r.renames.length) store.renameItems(map);
@@ -112,7 +121,7 @@
       const s = r.summary;
       show(
         h('h3', { class: 'share-h' }, '✓ Imported Minecraft ' + s.version),
-        h('p', { class: 'dialog-text' }, store.library.items.length.toLocaleString() + ' items in your library'
+        h('p', { class: 'dialog-text' }, store.library.items.length.toLocaleString() + ' items in this tier list’s library'
           + (s.added && s.relation !== 'first' ? ' · ' + s.added + ' new' : '') + (s.removed ? ' · ' + s.removed + ' removed' : '') + (s.renamed ? ' · ' + s.renamed + ' renamed' : '') + '.'),
         s.failed.length ? h('div', { class: 'code-status bad' }, s.failed.length + ' item(s) use a placeholder icon: ' + s.failed.map((f) => f.id).join(', ')) : null,
         look ? h('p', { class: 'muted' }, 'The game’s pixel font and tab style were taken from the same jar.') : h('div', { class: 'code-status bad' }, 'The game font and tab style could not be read from this jar' + (r.look && r.look.error ? ' (' + r.look.error + ')' : '') + '. The app keeps its normal look.'),
@@ -121,7 +130,45 @@
           h('button', { class: 'btn primary', onclick: () => { modal.close(); A.renderDock && A.renderDock(); } }, 'Close')));
     }
 
-    chooser();
+    if (o.file) inspect(o.file); else chooser();
+  }
+
+  // The version picker of New tier list. Resolves to { name, lib } (a version already in the app),
+  // { name, file } (a jar to import into the new list) or null.
+  function pickVersion() {
+    return new Promise(async (resolve) => {
+      let done = false;
+      const finish = (v) => { if (done) return; done = true; resolve(v); modal.close(); };
+      const modal = openModal({ title: 'New tier list', wide: true, onClose: () => { if (!done) { done = true; resolve(null); } } });
+      const inst = await window.api.jarInstalled();
+      const nameBox = h('input', { class: 'txt', type: 'text', value: 'New list', maxlength: '40' });
+      const nm = () => nameBox.value.trim() || 'New list';
+      const status = h('div', { class: 'code-status muted' });
+      const libs = inst.libs || [], inApp = new Set(libs.map((l) => l.key));
+      const jars = inst.jars.filter((j) => !inApp.has(j.version));
+      const useJar = async (file) => {
+        status.className = 'code-status muted'; status.textContent = 'Checking that jar…';
+        const r = await window.api.jarInspect(file);
+        if (r.error) { status.className = 'code-status bad'; status.textContent = r.error; return; }
+        finish(r.inApp ? { name: nm(), lib: r.key } : { name: nm(), file });
+      };
+      modal.body.append(...[
+        h('label', { class: 'field' }, h('span', null, 'Name'), nameBox),
+        h('p', { class: 'dialog-text' }, 'Which Minecraft version should this list’s items come from? Each tier list keeps its own version, so importing a jar later never changes your other lists.'),
+        libs.length ? h('div', { class: 'jar-list' }, h('div', { class: 'muted' }, 'Already in the app (no import needed)'),
+          ...libs.map((l) => h('button', { class: 'jar-row', onclick: () => finish({ name: nm(), lib: l.key }) },
+            h('strong', null, 'Minecraft ' + l.version), h('span', { class: 'tag' }, l.count.toLocaleString() + ' items')))) : null,
+        jars.length ? h('div', { class: 'jar-list' }, h('div', { class: 'muted' }, 'Found on this computer (its items are drawn from the jar, a few seconds)'),
+          ...jars.map((j) => h('button', { class: 'jar-row', onclick: () => useJar(j.path) }, h('strong', null, 'Minecraft ' + j.version), h('span', { class: 'muted mono jar-path' }, j.path)))) : null,
+        !libs.length && !jars.length ? h('div', { class: 'muted pad' }, 'No Minecraft versions were found automatically. Choose the jar file yourself (it lives in the “versions” folder of your Minecraft folder, e.g. versions/1.18.2/1.18.2.jar).') : null,
+        status,
+        h('div', { class: 'btn-row left' },
+          h('button', { class: 'btn', onclick: async () => { const r = await window.api.jarPick(); if (r && r.path) useJar(r.path); } }, 'Choose a jar file…'),
+          h('button', { class: 'btn', title: 'Make the list now and import its items later from the ⋯ menu', onclick: () => finish({ name: nm(), lib: null }) }, 'No items yet'),
+          h('span', { class: 'spacer' }),
+          h('button', { class: 'btn', onclick: () => modal.close() }, 'Cancel'))].filter(Boolean));
+      nameBox.focus(); nameBox.select();
+    });
   }
 
   async function undoImport() {
@@ -129,7 +176,8 @@
     const info = await window.api.jarUndoInfo();
     if (!info.ok) { toast('There is no import to undo.'); return; }
     const m = info.meta, rated = store.ratedAmong(m.addedIds || []);
-    const lines = ['Go back to the library you had before importing ' + m.to + (m.from ? ' (' + m.from + ')' : '') + '.'];
+    const lines = [info.moved ? 'This tier list goes back to ' + (m.fromLib ? 'Minecraft ' + m.fromLib : 'having no items') + ', as before importing ' + m.to + '.'
+      : 'Go back to the items this version had before importing ' + m.to + (m.from ? ' (' + m.from + ')' : '') + '.'];
     if (m.renames && m.renames.length) lines.push(m.renames.length + ' renamed item' + (m.renames.length === 1 ? '' : 's') + ' go back to their old ids.');
     if ((m.addedIds || []).length) lines.push(m.addedIds.length + ' items added by that import disappear' + (rated ? ', and ' + rated + ' of them you have already ranked are un-ranked' : '') + '.');
     if (m.purge && m.purge.length) lines.push('Placeholder sprites return, but rankings of placeholders that were replaced are not restored (a backup of your progress was saved).');
@@ -139,12 +187,13 @@
     const r = await window.api.jarUndo();
     if (r.error) { toast(r.error, null, 7000); return; }
     store.setLibrary(r.library);
-    const inv = {}; (m.renames || []).forEach((x) => { inv[x.to] = x.from; });
+    A.setLists(r.lists);
+    const inv = {}; (r.fix.renames || []).forEach((x) => { inv[x.from] = x.to; });
     if (Object.keys(inv).length) store.renameItems(inv);
-    if ((m.addedIds || []).length) store.purgeItems(m.addedIds);
+    if ((r.fix.purge || []).length) store.purgeItems(r.fix.purge);
     store.clearHistory();
     store.emit('change');
-    toast('Import undone. Back to ' + (r.library.version || 'the previous library') + '.');
+    toast('Import undone. This list is on ' + (r.library.version ? 'Minecraft ' + r.library.version : 'no Minecraft version') + '.');
   }
 
   // Reads only the game look (font, tabs, background, buttons, click sound) from a jar. pick=true always asks for the file.
@@ -160,5 +209,6 @@
   }
   A.installLook = installLook;
   A.openImport = openImport;
+  A.pickVersion = pickVersion;
   A.undoImport = undoImport;
 })();

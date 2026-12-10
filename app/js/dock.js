@@ -80,7 +80,7 @@
       });
       grid.append(frag);
       if (all.length > S.limit) grid.append(h('button', { class: 'btn small more', onclick: () => { S.limit += 600; render(); } }, 'Show ' + Math.min(600, all.length - S.limit) + ' more'));
-      if (!all.length) grid.append(h('div', { class: 'muted dock-empty' }, store.library.items.length ? 'Nothing matches — or everything is sorted.' : 'Your library is empty. Use ⋯ › Import items from Minecraft.'));
+      if (!all.length) grid.append(h('div', { class: 'muted dock-empty' }, store.library.items.length ? 'Nothing matches — or everything is sorted.' : 'This tier list has no items yet. Use ⋯ › Import items from Minecraft.'));
     };
     const refill = () => { const sc = grid.scrollTop; const a = filtered(); all.length = 0; all.push(...a); list = all.map((i) => i.id); paintCount(); fill(); grid.scrollTop = sc; };
     fill();

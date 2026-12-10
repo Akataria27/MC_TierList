@@ -479,7 +479,7 @@
     const done = () => { if (my === mc.token) mc.painted = id; return true; };
     if (mc.painted === id) return true;
     let pat = d.patterns.find((p) => p.item === id);
-    if (pat || id === 'netherite_upgrade_smithing_template') {
+    if (pat || (id === 'netherite_upgrade_smithing_template' && d.armors.length)) {
       const opts = pat ? { pattern: pat.id } : { armor: 'netherite', noTrim: true };
       const st = armorState(d, opts);
       Object.assign(v, { cy: 16, dist: 68, yaw: 0.6, pitch: 0.18 });
@@ -568,7 +568,7 @@
       const bp = (d.banners || []).find((x) => x.item === id);
       if (bp) out.push({ label: 'Preview this banner pattern\u2026', onClick: () => bannerPreview({ pattern: bp.id }) });
 
-      if (id === 'netherite_upgrade_smithing_template') out.push({ label: 'Preview netherite armor…', onClick: () => armorPreview({ armor: 'netherite', noTrim: true }) });
+      if (id === 'netherite_upgrade_smithing_template' && d.armors.length) out.push({ label: 'Preview netherite armor…', onClick: () => armorPreview({ armor: 'netherite', noTrim: true }) });
     }
     return out;
   };

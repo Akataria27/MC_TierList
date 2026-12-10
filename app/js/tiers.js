@@ -10,7 +10,8 @@
   const onSel = (fn) => selListeners.add(fn);
 
   function imgUrl(item) {
-    return 'app://local/items/' + encodeURIComponent(item.img) + '?v=' + App.store.library.rev;
+    // icons live in their Minecraft version's folder, so lists on different versions never mix them up
+    return 'app://local/items/' + encodeURIComponent(App.store.library.key || '_') + '/' + encodeURIComponent(item.img) + '?v=' + App.store.library.rev;
   }
 
   function spriteImg(item, cls) {

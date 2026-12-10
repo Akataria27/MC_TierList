@@ -223,7 +223,7 @@
     // Receive
     const pasteBox = h('textarea', { class: 'code-box', rows: '4', spellcheck: 'false', placeholder: 'Paste a code here…' });
     const status = h('div', { class: 'code-status muted' });
-    const loadBtn = h('button', { class: 'btn danger', disabled: true }, 'Replace my progress with this code');
+    const loadBtn = h('button', { class: 'btn primary', disabled: true }, 'Load as a new tier list');
     const fileBtn = h('button', { class: 'btn' }, 'Load code from file…');
     let decoded = null;
     let token = 0;
@@ -238,14 +238,16 @@
       try {
         const d = await Share.decode(text);
         if (mine !== token) return;
-        const missing = d.summary.missingFrom(store.itemMap);
+        const inst = await window.api.jarInstalled();
+        if (mine !== token) return;
         const lines = ['Valid code: ' + d.summary.items.toLocaleString() + ' ranked items in ' + d.summary.categories + ' categories.'];
-        if (d.lib.version) lines.push('Made with Minecraft ' + d.lib.version + ' items' + (d.lib.count ? ' (' + d.lib.count.toLocaleString() + ' in its library)' : '') + '.');
-        if (d.lib.version && store.library.version && d.lib.version !== store.library.version) lines.push('Your library is ' + store.library.version + '.');
-        lines.push(missing
-          ? missing.toLocaleString() + ' of its items are not in your library, so they show as "?" tiles until you import the same version’s files.'
-          : 'Every item in it is in your library.');
-        lines.push('Loading replaces your current progress. A backup is saved first, and you can undo until you quit.');
+        const v = d.lib.version, key = v ? (inst.libs || []).find((l) => l.version === v || l.key === v) : null, jar = v ? inst.jars.find((j) => j.version === v) : null;
+        if (!v) lines.push('The code doesn’t say which Minecraft version it was made with, so it opens on this list’s version' + (store.library.version ? ' (' + store.library.version + ')' : '') + '.');
+        else if (key) lines.push('Made with Minecraft ' + v + ', which is already in the app. It opens as a new tier list on that version.');
+        else if (jar) lines.push('Made with Minecraft ' + v + '. It opens as a new tier list, and its items are imported from your Minecraft ' + v + ' jar (a few seconds).');
+        else lines.push('Made with Minecraft ' + v + ', which isn’t on this computer yet. It opens as a new tier list; then choose a Minecraft ' + v + ' jar for its items (play that version once in the launcher to download it). Until then its items show as "?" tiles.');
+        lines.push('Your other tier lists don’t change.');
+        d.target = { lib: v ? (key ? key.key : null) : store.library.key, jar: jar ? jar.path : null, version: v };
         status.className = 'code-status ok';
         status.textContent = lines.join(' ');
         decoded = d;
@@ -265,19 +267,20 @@
       pasteBox.value = r.text;
       check();
     });
+    // A code always opens as a new tier list on the Minecraft version it was made with.
     loadBtn.addEventListener('click', async () => {
       if (!decoded) return;
       loadBtn.disabled = true;
-      await window.api.saveProgress(store.state);
-      await window.api.backupNow();
-      store.replaceState(decoded.state);
+      const t = decoded.target, name = 'Shared list' + (t.version ? ' (' + t.version + ')' : '');
       modal.close();
-      toast('Progress loaded from the code.');
+      if (!(await A.addList(name, decoded.state, t.lib))) return;
+      if (t.lib || !t.version) { toast('Loaded as a new tier list: ' + name + '. Your other lists are unchanged.'); return; }
+      A.openImport(t.jar ? { file: t.jar, forNew: true } : { forNew: true, note: 'This tier list was made with Minecraft ' + t.version + '. Choose a Minecraft ' + t.version + ' jar so its items have pictures.' });
     });
 
     modal.body.append(
       h('h3', { class: 'share-h' }, 'Send your progress'),
-      h('p', { class: 'muted share-note' }, 'Your friend needs to import the same Minecraft version from their own jar first (the code holds your rankings, not the pictures).'),
+      h('p', { class: 'muted share-note' }, 'The code holds your rankings and this list’s Minecraft version, not the pictures. Your friend’s app opens it as a new tier list and reads the pictures from their own copy of that version.'),
       codeBox, info,
       h('div', { class: 'btn-row left' }, copyBtn, saveBtn),
       h('h3', { class: 'share-h' }, 'Share a picture'),

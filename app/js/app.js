@@ -55,6 +55,7 @@
       if (!r || r.error) { toast((r && r.error) || 'That did not work.', null, 7000); return false; }
       App.sel.clear();
       lists = r.lists;
+      if (r.library) store.setLibrary(r.library); // each list has its own Minecraft version's items
       openProgress(r.progress);
       store.emit('view'); // redraws, and saves a brand new list
       if (r.recovered) toast('That list’s file was unreadable, so its newest backup was loaded.', null, 9000);
@@ -62,10 +63,18 @@
     } finally { switching = false; }
   }
 
+  // New tier list: a name and the Minecraft version its items come from. A version that is already in the app is
+  // used straight away; a new one is imported from its jar into the new list.
   async function newList() {
-    const name = await promptDialog({ title: 'New tier list', label: 'Name', value: 'New list', confirmLabel: 'Create' });
-    if (name) changeList(() => window.api.listAdd(name, null));
+    const pick = await A.pickVersion();
+    if (!pick) return;
+    if (pick.lib !== undefined) { await changeList(() => window.api.listAdd(pick.name, null, pick.lib)); return; }
+    if (await changeList(() => window.api.listAdd(pick.name, null, null))) A.openImport({ file: pick.file, forNew: true });
   }
+  // For other parts of the app (share codes): make a list and open it. Resolves to true when it worked.
+  A.addList = (name, state, lib) => changeList(() => window.api.listAdd(name, state, lib || null));
+  A.setLists = (l) => { if (l) { lists = l; render('view'); } };
+  A.currentListName = () => listName();
   async function renameList() {
     const id = lists.active;
     const name = await promptDialog({ title: 'Rename tier list', label: 'Name', value: listName() });
@@ -85,7 +94,7 @@
     if (res.error) { toast(res.error, null, 7000); return; }
     let state;
     try { state = Share.sanitize(res.state); } catch (e) { toast(e.message, null, 7000); return; }
-    if (await changeList(() => window.api.listAdd(res.name, state))) toast('Loaded as a new tier list. Your other lists are unchanged.');
+    if (await changeList(() => window.api.listAdd(res.name, state, store.library.key))) toast('Loaded as a new tier list on ' + (store.library.version ? 'Minecraft ' + store.library.version : 'no Minecraft version yet') + '. Your other lists are unchanged.');
   }
   async function deleteList() {
     const id = lists.active;
@@ -96,11 +105,11 @@
     const r = e.currentTarget.getBoundingClientRect();
     popMenu(r.left, r.bottom + 4, [
       { header: true, label: 'Tier lists' },
-      ...lists.lists.map((l) => ({ label: (l.id === lists.active ? '✓ ' : '') + l.name, onClick: () => { if (l.id !== lists.active) changeList(() => window.api.listSelect(l.id)); } })),
+      ...lists.lists.map((l) => ({ label: (l.id === lists.active ? '✓ ' : '') + l.name + (l.lib ? '  ·  ' + l.lib : '  ·  no items yet'), onClick: () => { if (l.id !== lists.active) changeList(() => window.api.listSelect(l.id)); } })),
       '-',
       { label: 'New tier list…', onClick: newList },
       { label: 'Rename…', onClick: renameList },
-      { label: 'Duplicate', onClick: () => changeList(() => window.api.listAdd(listName() + ' copy', store.state)) },
+      { label: 'Duplicate', onClick: () => changeList(() => window.api.listAdd(listName() + ' copy', store.state, store.library.key)) },
       '-',
       { label: 'Save to file…', onClick: saveListToFile },
       { label: 'Load from file…', onClick: loadListFromFile },
@@ -459,8 +468,9 @@
       if (r.needJar) toast('The game font, buttons and background need your Minecraft jar.', [{ label: 'Choose jar', onClick: () => A.installLook(true) }], 12000);
     }).catch((e) => console.error(e));
     if (data.recovered) toast('Your progress file was unreadable, so the newest backup was loaded.', null, 9000);
+    if (data.migrated && data.migrated.migrated) toast('Each tier list now keeps its own Minecraft version' + (data.migrated.key ? ' (yours are on ' + data.migrated.key + ')' : '') + '. A backup of your lists was saved first.', null, 9000);
     if (!data.library.items.length) {
-      toast('Your item library is empty. Import it from your own copy of Minecraft.', [{ label: 'Import', onClick: () => A.openImport() }], 6000);
+      toast('This tier list has no items yet. Import them from your own copy of Minecraft.', [{ label: 'Import', onClick: () => A.openImport() }], 6000);
     }
   }
 
